@@ -2,16 +2,21 @@ package com.corporativoTI.SistemaInteligenteTI.incidents.controller;
 
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.AssignIncidentRequest;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ClassificationFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ClassifyIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CloseIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CreateIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentKpisResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentAnalysisResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentAnalysisService;
+import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentKpiService;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentService;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.web.ActiveUser;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Registro (RF-3) y listado con filtro por prioridad (RF-8) detalle (RF-9) y clasificación manual (RF-6) de incidentes. */
+/** Registro (RF-3), listado paginado y filtrado (RF-8), indicadores (RF-15), detalle (RF-9) y clasificación manual (RF-6) de incidentes. */
 @RestController
 @RequestMapping("/api/incidents")
 @RequiredArgsConstructor
@@ -35,6 +40,7 @@ public class IncidentController {
 
     private final IncidentService incidentService;
     private final IncidentAnalysisService incidentAnalysisService;
+    private final IncidentKpiService incidentKpiService;
 
     @PostMapping("/{id}/analysis")
     public IncidentAnalysisResponse analyzeIncident(
@@ -54,9 +60,22 @@ public class IncidentController {
     public IncidentListResponse listIncidents(
             @ActiveUser User activeUser,
             @RequestParam(required = false) Priority priority,
+            @RequestParam(required = false) IncidentStatus status,
+            @RequestParam(required = false) ClassificationFilter classification,//para que clasifique los pendientes
+            @RequestParam(defaultValue = "false") boolean unassigned,
+            @RequestParam(defaultValue = "false") boolean unindexed,
+            @RequestParam(name = "q", required = false) String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return incidentService.listIncidents(activeUser, priority, page, size);
+        IncidentListFilter filter =
+                new IncidentListFilter(
+                        priority, status, classification, unassigned, unindexed, query);
+        return incidentService.listIncidents(activeUser, filter, page, size);
+    }
+
+    @GetMapping("/kpis")
+    public IncidentKpisResponse getKpis(@ActiveUser User activeUser) {
+        return incidentKpiService.getKpis(activeUser);
     }
 
     @GetMapping("/{id}")

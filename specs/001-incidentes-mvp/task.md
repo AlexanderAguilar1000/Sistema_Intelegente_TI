@@ -157,10 +157,10 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-46 · Paginar el listado de incidentes** — RF-8
   **Hecho cuando:** `GET /api/incidents` acepta `page` y `size` (por defecto 0 y 20, máximo 100), ordena por fecha de creación descendente con orden estable y devuelve `page`, `size`, `totalElements` y `totalPages` además de los campos actuales; una página fuera de rango llega vacía con los totales reales y un `size` inválido devuelve 422; el técnico solo pagina los suyos; los tests de T-11 y T-12 siguen en verde.
 
-- [ ] **T-47 · Aplicar todos los filtros en el servidor** — RF-8
+- [x] **T-47 · Aplicar todos los filtros en el servidor** — RF-8
   **Hecho cuando:** el listado filtra en el backend por `status`, `classification=PENDING`, `unassigned=true`, `unindexed=true` y `q` (título o código, sin distinguir mayúsculas), combinables entre sí y con `priority`, siempre antes de paginar y dentro de lo que el usuario puede ver; tests de cada filtro y de una combinación.
 
-- [ ] **T-48 · Calcular los indicadores de volumen en el backend** — RF-15
+- [x] **T-48 · Calcular los indicadores de volumen en el backend** — RF-15
   **Hecho cuando:** `GET /api/incidents/kpis` devuelve al supervisor abiertos (y creados en 7 días), en progreso (y de prioridad alta), resueltos este mes por fecha de resolución y pendientes de clasificación, y al técnico por iniciar, en progreso y resueltos este mes solo de los suyos; con `Clock` fijo, un incidente creado el mes anterior y resuelto este mes cuenta; tests.
 
 - [ ] **T-49 · Resumen del Panel: indicadores de acción y distribución** — RF-16

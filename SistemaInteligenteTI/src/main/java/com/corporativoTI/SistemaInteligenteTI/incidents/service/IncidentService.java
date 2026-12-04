@@ -13,10 +13,12 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Area;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.IncidentType;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.AssignIncidentRequest;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ClassificationFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ClassifyIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CloseIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CreateIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
@@ -34,6 +36,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentAction;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStateMachine;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
+import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.MissingFieldException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.RoleNotAllowedException;
 import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
@@ -41,13 +44,14 @@ import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.service.RoleGuard;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -173,12 +177,12 @@ public class IncidentService {
 
     /**
      * Devuelve una página de los incidentes visibles, del más reciente al más antiguo: todos para el
-     * supervisor, solo los asignados al técnico. Con {@code priority} filtra por esa prioridad antes
-     * de paginar; los pendientes de clasificar quedan fuera. Una página fuera de rango llega vacía
-     * con los totales reales (RF-8).
+     * supervisor, solo los asignados al técnico. Los filtros se aplican antes de paginar. Una página
+     * fuera de rango llega vacía con los totales reales (RF-8).
      */
     @Transactional(readOnly = true)
-    public IncidentListResponse listIncidents(User activeUser, Priority priority, int page, int size) {
+    public IncidentListResponse listIncidents(
+            User activeUser, IncidentListFilter filter, int page, int size) {
         if (page < 0) {
             throw new InvalidPageParameterException("page", page, "No puede ser negativo.");
         }
@@ -189,10 +193,10 @@ public class IncidentService {
         // Un desplazamiento que no cabe en un entero hace fallar la consulta: como está fuera de
         // rango, se consulta la primera página solo para conocer los totales.
         boolean unreachable = (long) page * size > Integer.MAX_VALUE;
+        //que muestre ttodos los incidentes segun el filtro que ponga para que cree la consulta sql  y ejecute
         Page<Incident> visible =
-                findVisible(
-                        activeUser,
-                        priority,
+                incidentRepository.findAll(
+                        toConditions(activeUser, filter),
                         PageRequest.of(unreachable ? 0 : page, size, LIST_ORDER));
         //el map transforma cada incidente de la pagina en un IncidentResponse y to list lo pone en una lista
         List<IncidentResponse> incidents =
@@ -203,20 +207,32 @@ public class IncidentService {
                 incidents, page, size, visible.getTotalElements(), visible.getTotalPages());
     }
 
-    private Page<Incident> findVisible(User activeUser, Priority priority, Pageable pageable) {
-        boolean supervisor = activeUser.getRole() == Role.SUPERVISOR;
-        if (priority == null) {
-            //aca mira al supervisor , si es supervisor y no tiene prioridad le devuelve todos los incidentes ,
-            //si es un tecnico y no hay prioridad le devuelve incidentes asignados a un tecnico
-            return supervisor
-                    ? incidentRepository.findAll(pageable)
-                    : incidentRepository.findByAssignedTo(activeUser, pageable);
+    /** Reúne lo que el usuario puede ver y los filtros pedidos; todas las condiciones se cumplen. */
+    private static Specification<Incident> toConditions(User activeUser, IncidentListFilter filter) {
+        List<Specification<Incident>> conditions = new ArrayList<>();//permite ejecutr una funcion 
+        //si es un tecnico solo puede ver los incidentes que tiene asignados , el supervisor los ve todos
+        if (activeUser.getRole() != Role.SUPERVISOR) {
+            conditions.add(IncidentSpecifications.assignedTo(activeUser));
         }
-        //aca mira si es supervisor y si tiene prioridad y devuelve los incidentes filtrados por prioridad
-        //si es tecnico filtra por prioridad y solo entre sus incidentes
-        return supervisor
-                ? incidentRepository.findByPriority(priority, pageable)
-                : incidentRepository.findByAssignedToAndPriority(activeUser, priority, pageable);
+        if (filter.priority() != null) {
+            conditions.add(IncidentSpecifications.hasPriority(filter.priority()));
+        }
+        if (filter.status() != null) {
+            conditions.add(IncidentSpecifications.hasStatus(filter.status()));
+        }
+        if (filter.classification() == ClassificationFilter.PENDING) {
+            conditions.add(IncidentSpecifications.pendingClassification());
+        }
+        if (filter.unassigned()) {
+            conditions.add(IncidentSpecifications.unassigned());
+        }
+        if (filter.unindexed()) {
+            conditions.add(IncidentSpecifications.unindexed());
+        }
+        if (filter.query() != null && !filter.query().isBlank()) {
+            conditions.add(IncidentSpecifications.titleOrCodeContains(filter.query().strip()));
+        }
+        return Specification.allOf(conditions);
     }
 
     /**
