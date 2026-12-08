@@ -60,7 +60,11 @@ public class IncidentSummaryService {
                         count(unindexed()));//cantidad de no indexado
         Instant now = clock.instant();
         return new IncidentSummaryResponse(
-                now, actionCounts, attention(now), priorityDistribution);
+                now,
+                actionCounts,
+                attention(now),
+                incidentRepository.countActiveByTechnician(),
+                priorityDistribution);
     }
 
     /**

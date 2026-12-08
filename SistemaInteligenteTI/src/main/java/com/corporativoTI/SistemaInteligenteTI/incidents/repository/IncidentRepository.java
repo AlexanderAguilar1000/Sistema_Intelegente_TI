@@ -1,7 +1,9 @@
 package com.corporativoTI.SistemaInteligenteTI.incidents.repository;
 
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.TechnicianLoadResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -58,6 +60,24 @@ public interface IncidentRepository
             countQuery = "select count(i) from Incident i where " + NEEDS_ATTENTION)
     Page<Incident> findNeedingAttention(
             Instant highLimit, Instant mediumLimit, Instant lowLimit, Pageable pageable);
+
+    /**
+     * Carga por técnico (RF-16): cuántos incidentes Asignados o En progreso tiene cada uno,
+     * ordenados por nombre. Parte de los usuarios con un {@code left join} para que los técnicos sin
+     * carga salgan con cero, y cuenta en la base con una sola consulta.
+     */
+    @Query(
+            """
+            select new com.corporativoTI.SistemaInteligenteTI.incidents.dto.TechnicianLoadResponse(
+                u.id, u.fullName, u.area, count(i.id))
+            from User u
+            left join Incident i
+                on i.assignedTo = u and (i.status = ASSIGNED or i.status = IN_PROGRESS)
+            where u.role = TECHNICIAN
+            group by u.id, u.fullName, u.area
+            order by u.fullName, u.id
+            """)
+    List<TechnicianLoadResponse> countActiveByTechnician();
 
     /**
      * Página de incidentes que cumplen las condiciones (ver {@link IncidentSpecifications}); el
