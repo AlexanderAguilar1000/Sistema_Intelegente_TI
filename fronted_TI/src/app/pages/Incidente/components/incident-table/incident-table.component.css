@@ -24,6 +24,10 @@
 .icon-btn:hover { background: #f3f7fd; }
 .icon-btn svg { width: 15px; height: 15px; }
 
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 22px 0; }
+.chip { border: 0; border-radius: 999px; background: #eaf2ff; color: #1256b5; cursor: pointer; }
+
 /* Caben unas 8 filas; el resto se recorre con scroll y la cabecera queda fija. */
 .table-area { height: min(530px, 70vh); min-height: 320px; overflow: auto; }
 /* Anchos fijos: las columnas no se mueven al cambiar de página o de filtro. */
@@ -58,7 +62,6 @@ tbody tr:hover, tbody tr:focus-visible { background: #f8fbff; outline: none; }
 .empty-state p { margin: 0; }
 
 .table-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; box-sizing: border-box; min-height: 59px; padding: 12px 22px; border-top: 1px solid #e0e6ef; color: #5a6675; font-size: 14px; }
-.page-note { color: #8a5600; font-size: 13px; }
 
 .pager { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .pager span { margin-right: 4px; }

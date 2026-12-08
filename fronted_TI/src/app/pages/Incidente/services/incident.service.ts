@@ -10,14 +10,13 @@ import {
   IncidentApiResponse,
   IncidentDetail,
   IncidentDetailApiResponse,
+  IncidentKpisApiResponse,
   IncidentListApiResponse,
-  PriorityFilter,
 } from '../models/incident.model';
 import { AREA_CODE, PRIORITY_CODE, TYPE_CODE, toIncident, toIncidentDetail } from '../utils/incident-api.util';
+import { DEFAULT_FILTERS, IncidentFilters, filtersToParams } from '../utils/incident-filters.util';
 
 const PAGE_SIZE = 20;
-/** Tamaño máximo que admite el backend. */
-const MAX_PAGE_SIZE = 100;
 
 @Injectable({ providedIn: 'root' })
 export class IncidentService {
@@ -31,9 +30,10 @@ export class IncidentService {
   readonly page = signal(0);
   readonly totalPages = signal(0);
   readonly totalElements = signal(0);
-  readonly priorityFilter = signal<PriorityFilter>('all');
-  /** Base de los indicadores, independiente de la página y del filtro de la tabla. */
-  readonly kpiIncidents = signal<Incident[]>([]);
+  /** Filtros de la última petición del listado. */
+  readonly filters = signal<IncidentFilters>(DEFAULT_FILTERS);
+  /** Indicadores de volumen; nulo mientras se cargan o si fallan. */
+  readonly kpis = signal<IncidentKpisApiResponse | null>(null);
 
   private listRequest?: Subscription;
   private kpiRequest?: Subscription;
@@ -44,25 +44,26 @@ export class IncidentService {
       map(toIncident),
       // El incidente nuevo es el más reciente: se vuelve a pedir la primera página.
       tap(() => {
-        this.loadIncidents(0, this.priorityFilter());
-        this.loadKpiIncidents();
+        this.loadIncidents({ ...this.filters(), page: 0 });
+        this.loadKpis();
       }),
     );
   }
 
   /**
-   * GET /api/incidents?page=&size=&priority=: el backend filtra, ordena por creación descendente y
-   * pagina. Una petición nueva cancela la anterior para que no llegue una página atrasada.
+   * GET /api/incidents: el backend filtra, ordena por creación descendente y pagina. Una petición
+   * nueva cancela la anterior para que no llegue una página atrasada.
    */
-  loadIncidents(page = 0, priority: PriorityFilter = 'all'): void {
+  loadIncidents(filters: IncidentFilters = DEFAULT_FILTERS): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true);
     this.error.set(null);
-    this.page.set(page);
-    this.priorityFilter.set(priority);
+    this.page.set(filters.page);
+    this.filters.set(filters);
 
-    let params = new HttpParams().set('page', page).set('size', PAGE_SIZE);
-    if (priority !== 'all') params = params.set('priority', PRIORITY_CODE[priority]);
+    const params = new HttpParams({
+      fromObject: { ...filtersToParams(filters), page: filters.page, size: PAGE_SIZE },
+    });
 
     this.listRequest = this.http.get<IncidentListApiResponse>('/api/incidents', { params }).subscribe({
       next: (res) => {
@@ -79,16 +80,13 @@ export class IncidentService {
     });
   }
 
-  /**
-   * Provisional hasta T-53: los indicadores se calculan en el navegador con los incidentes más
-   * recientes, como mucho {@link MAX_PAGE_SIZE}, porque el backend aún no los publica (T-48).
-   */
-  loadKpiIncidents(): void {
+  /** GET /api/incidents/kpis: el backend los calcula sobre todo lo que ve el usuario activo. */
+  loadKpis(): void {
     this.kpiRequest?.unsubscribe();
-    const params = new HttpParams().set('page', 0).set('size', MAX_PAGE_SIZE);
-    this.kpiRequest = this.http.get<IncidentListApiResponse>('/api/incidents', { params }).subscribe({
-      next: (res) => this.kpiIncidents.set(res.incidents.map(toIncident)),
-      error: () => this.kpiIncidents.set([]),
+    this.kpis.set(null);
+    this.kpiRequest = this.http.get<IncidentKpisApiResponse>('/api/incidents/kpis').subscribe({
+      next: (res) => this.kpis.set(res),
+      error: () => this.kpis.set(null),
     });
   }
 

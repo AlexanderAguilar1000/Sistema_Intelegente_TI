@@ -172,10 +172,10 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-51 · Carga por técnico** — RF-16
   **Hecho cuando:** el resumen incluye a todos los técnicos con su área y su número de incidentes Asignados o En progreso, incluidos los que tienen 0, y no cuenta los cerrados; tests.
 
-- [ ] **T-52 · Listado paginado y filtrado desde la interfaz** — RF-8
+- [x] **T-52 · Listado paginado y filtrado desde la interfaz** — RF-8
   **Hecho cuando:** la tabla muestra un paginador con página actual y total, cada cambio de página, filtro o búsqueda pide al backend la página correspondiente, los filtros se leen y escriben en la URL, y `filterIncidents` deja de filtrar en el navegador; una lista sin resultados sigue mostrando el aviso; `npm test` en verde.
 
-- [ ] **T-53 · Indicadores de Incidentes y Mis asignados desde el backend** — RF-15
+- [x] **T-53 · Indicadores de Incidentes y Mis asignados desde el backend** — RF-15
   **Hecho cuando:** las tarjetas de ambas pantallas pintan los valores de `GET /api/incidents/kpis`, se eliminan `buildKpis` y `buildTechnicianKpis`, y los valores no cambian al pasar de página; `npm test` en verde.
 
 - [ ] **T-54 · Pantalla del Panel del supervisor** — RF-16

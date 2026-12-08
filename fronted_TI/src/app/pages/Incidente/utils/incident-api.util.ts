@@ -9,7 +9,7 @@ import {
   TechArea,
 } from '../models/incident.model';
 
-const STATUS_LABEL: Record<string, IncidentStatus> = {
+export const STATUS_LABEL: Record<string, IncidentStatus> = {
   REGISTERED: 'Registrado',
   ASSIGNED: 'Asignado',
   IN_PROGRESS: 'En progreso',
@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<string, IncidentStatus> = {
   CLOSED_WITHOUT_SOLUTION: 'Cerrado sin solución',
 };
 
-const PRIORITY_LABEL: Record<string, Priority> = {
+export const PRIORITY_LABEL: Record<string, Priority> = {
   HIGH: 'Alta',
   MEDIUM: 'Media',
   LOW: 'Baja',
@@ -45,6 +45,7 @@ function invert<T extends string>(labels: Record<string, T>): Record<T, string> 
   return Object.fromEntries(Object.entries(labels).map(([code, label]) => [label, code])) as Record<T, string>;
 }
 
+export const STATUS_CODE = invert(STATUS_LABEL);
 export const TYPE_CODE = invert(TYPE_LABEL);
 export const PRIORITY_CODE = invert(PRIORITY_LABEL);
 export const AREA_CODE = invert(AREA_LABEL);

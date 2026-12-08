@@ -38,9 +38,9 @@
       [page]="page()"
       [totalPages]="totalPages()"
       [totalElements]="totalElements()"
-      [priority]="priority()"
+      [filters]="filters()"
       (pageChange)="changePage($event)"
-      (priorityChange)="changePriority($event)"
+      (filtersChange)="changeFilters($event)"
       (open)="openIncident($event)"
     />
   } @else {
@@ -52,9 +52,9 @@
       [page]="page()"
       [totalPages]="totalPages()"
       [totalElements]="totalElements()"
-      [priority]="priority()"
+      [filters]="filters()"
       (pageChange)="changePage($event)"
-      (priorityChange)="changePriority($event)"
+      (filtersChange)="changeFilters($event)"
       (open)="openIncident($event)"
     />
   }

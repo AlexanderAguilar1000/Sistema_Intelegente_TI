@@ -1,9 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { Incident, IncidentStatus, Priority, PriorityFilter, StatusFilter } from '../../models/incident.model';
-import { PRIORITIES, STATUSES, filterIncidents } from '../../utils/incident.util';
+import { PRIORITIES, STATUSES } from '../../utils/incident.util';
+import { DEFAULT_FILTERS, IncidentFilters } from '../../utils/incident-filters.util';
 import { PriorityBadgeComponent } from '../priority-badge/priority-badge.component';
 import { StatusBadgeComponent } from '../status-badge/status-badge.component';
+
+const SEARCH_DELAY_MS = 300;
+
+type ChipKey = 'pendingClassification' | 'unassigned' | 'unindexed';
+
+const CHIPS: { key: ChipKey; label: string }[] = [
+  { key: 'pendingClassification', label: 'Pendientes de clasificación' },
+  { key: 'unassigned', label: 'Sin asignar' },
+  { key: 'unindexed', label: 'Sin indexar' },
+];
 
 @Component({
   selector: 'app-incident-table',
@@ -23,38 +34,66 @@ export class IncidentTableComponent {
   page = input(0);
   totalPages = input(0);
   totalElements = input(0);
-  /** El filtro de prioridad lo aplica el backend: la tabla solo lo muestra y pide cambiarlo. */
-  priority = input<PriorityFilter>('all');
+  /** Filtros activos. Los aplica el backend: la tabla solo los muestra y pide cambiarlos. */
+  filters = input<IncidentFilters>(DEFAULT_FILTERS);
   open = output<Incident>();
   pageChange = output<number>();
-  priorityChange = output<PriorityFilter>();
+  filtersChange = output<IncidentFilters>();
 
   readonly statuses: IncidentStatus[] = STATUSES;
   readonly priorities: Priority[] = PRIORITIES;
 
-  search = signal('');
-  status = signal<StatusFilter>('all');
+  /** Texto del buscador. Conserva lo escrito (espacios incluidos) si coincide con el filtro activo. */
+  search = linkedSignal<string, string>({
+    source: () => this.filters().q,
+    computation: (q, previous) => (previous && previous.value.trim() === q ? previous.value : q),
+  });
 
-  filtered = computed(() => filterIncidents(this.incidents(), this.search(), this.status()));
-  /** Búsqueda o estado activos: solo revisan la página visible (pendiente de T-47). */
-  pageFiltersActive = computed(() => this.search().trim() !== '' || this.status() !== 'all');
+  /** Filtros sin desplegable propio, a los que se llega por enlace. */
+  chips = computed(() => CHIPS.filter((chip) => this.filters()[chip.key]));
 
-  clearFilters(): void {
-    this.search.set('');
-    this.status.set('all');
-    if (this.priority() !== 'all') this.priorityChange.emit('all');
+  private searchTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
 
+  clearFilters(): void {
+    clearTimeout(this.searchTimer);
+    this.search.set('');
+    this.filtersChange.emit(DEFAULT_FILTERS);
+  }
+
+  /** Espera a que se deje de escribir para no pedir una página por cada tecla. */
   onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      const q = this.search().trim();
+      if (q !== this.filters().q) this.change({ q });
+    }, SEARCH_DELAY_MS);
   }
 
   onStatus(event: Event): void {
-    this.status.set((event.target as HTMLSelectElement).value as StatusFilter);
+    this.change({ status: (event.target as HTMLSelectElement).value as StatusFilter });
   }
 
   onPriority(event: Event): void {
-    this.priorityChange.emit((event.target as HTMLSelectElement).value as PriorityFilter);
+    this.change({ priority: (event.target as HTMLSelectElement).value as PriorityFilter });
+  }
+
+  removeChip(key: ChipKey): void {
+    this.change({ [key]: false });
+  }
+
+  /** Si la página pedida ya no existe, "anterior" lleva a la última. */
+  previousPage(): void {
+    this.pageChange.emit(Math.min(this.page(), this.totalPages()) - 1);
+  }
+
+  /** Un filtro nuevo vuelve a la primera página. */
+  private change(changes: Partial<IncidentFilters>): void {
+    this.filtersChange.emit({ ...this.filters(), ...changes, page: 0 });
   }
 
   onRowKey(event: Event, incident: Incident): void {

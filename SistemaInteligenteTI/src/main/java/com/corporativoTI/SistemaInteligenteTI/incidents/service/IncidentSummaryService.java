@@ -61,9 +61,9 @@ public class IncidentSummaryService {
         Instant now = clock.instant();
         return new IncidentSummaryResponse(
                 now,
-                actionCounts,
+                actionCounts,//lista de prioridades de  incidentes con sus cantidad  ejemplo:prioridad  Alta  3
                 attention(now),
-                incidentRepository.countActiveByTechnician(),
+                incidentRepository.countActiveByTechnician(),//lista de incidentes que tiene asignado o en progreso el tecnico
                 priorityDistribution);
     }
 

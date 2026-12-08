@@ -1,13 +1,14 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Incident, PriorityFilter } from '../../models/incident.model';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { Incident } from '../../models/incident.model';
+import { DEFAULT_FILTERS, IncidentFilters } from '../../utils/incident-filters.util';
 import { IncidentTableComponent } from './incident-table.component';
 
-/** RF-8: paginador y filtro de prioridad de la tabla; quien pide los datos es la página. */
-describe('IncidentTableComponent (paginación)', () => {
+/** RF-8: paginador y filtros de la tabla; quien pide los datos es la página. */
+describe('IncidentTableComponent (paginación y filtros)', () => {
   let fixture: ComponentFixture<IncidentTableComponent>;
   let element: HTMLElement;
   let pages: number[];
-  let priorities: PriorityFilter[];
+  let changes: IncidentFilters[];
 
   const incident: Incident = {
     id: 7,
@@ -34,9 +35,9 @@ describe('IncidentTableComponent (paginación)', () => {
     fixture = TestBed.createComponent(IncidentTableComponent);
     element = fixture.nativeElement as HTMLElement;
     pages = [];
-    priorities = [];
+    changes = [];
     fixture.componentInstance.pageChange.subscribe((page) => pages.push(page));
-    fixture.componentInstance.priorityChange.subscribe((priority) => priorities.push(priority));
+    fixture.componentInstance.filtersChange.subscribe((filters) => changes.push(filters));
   });
 
   it('muestra la página actual, el total de páginas y el total de incidentes', () => {
@@ -70,16 +71,98 @@ describe('IncidentTableComponent (paginación)', () => {
     expect(element.querySelector('.pager')).toBeNull();
   });
 
-  it('delega el filtro de prioridad en la página en lugar de filtrar en el navegador', () => {
-    render([incident], 0, 1, 1);
-    const select = element.querySelector<HTMLSelectElement>('select[aria-label="Filtrar por prioridad"]')!;
-
-    select.value = 'Alta';
-    select.dispatchEvent(new Event('change'));
+  const setFilters = (filters: Partial<IncidentFilters>): void => {
+    fixture.componentRef.setInput('filters', { ...DEFAULT_FILTERS, ...filters });
     fixture.detectChanges();
+  };
 
-    expect(priorities).toEqual(['Alta']);
+  const select = (label: string, value: string): void => {
+    const element_ = element.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+    element_.value = value;
+    element_.dispatchEvent(new Event('change'));
+  };
+
+  const searchBox = (): HTMLInputElement => element.querySelector<HTMLInputElement>('.search input')!;
+
+  const type = (text: string): void => {
+    searchBox().value = text;
+    searchBox().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  it('pide prioridad y estado al backend y vuelve a la primera página', () => {
+    render([incident], 2, 3, 41);
+    setFilters({ page: 2 });
+
+    select('Filtrar por prioridad', 'Alta');
+    select('Filtrar por estado', 'Resuelto');
+
+    expect(changes).toEqual([
+      { ...DEFAULT_FILTERS, priority: 'Alta' },
+      { ...DEFAULT_FILTERS, status: 'Resuelto' },
+    ]);
+    // No filtra en el navegador: sigue pintando lo que llegó.
     expect(element.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('pide la búsqueda una sola vez cuando se deja de escribir', fakeAsync(() => {
+    render([incident], 0, 1, 1);
+
+    type('no');
+    tick(100);
+    type('no existe ');
+    tick(299);
+    expect(changes).toEqual([]);
+    tick(1);
+
+    expect(changes).toEqual([{ ...DEFAULT_FILTERS, q: 'no existe' }]);
+    expect(element.querySelectorAll('tbody tr').length).toBe(1);
+
+    // Al volver el filtro desde la URL no se pierde el espacio que se está escribiendo.
+    setFilters({ q: 'no existe' });
+    expect(searchBox().value).toBe('no existe ');
+  }));
+
+  it('muestra los filtros que llegan de fuera', () => {
+    render([incident], 0, 1, 1);
+    setFilters({ q: 'correo', priority: 'Media', status: 'Asignado' });
+
+    const value = (label: string): string =>
+      element.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!.value;
+    expect(searchBox().value).toBe('correo');
+    expect(value('Filtrar por prioridad')).toBe('Media');
+    expect(value('Filtrar por estado')).toBe('Asignado');
+  });
+
+  it('deja ver y quitar los filtros que no tienen desplegable', () => {
+    render([incident], 0, 1, 1);
+    setFilters({ pendingClassification: true, unassigned: true, unindexed: true });
+
+    expect(element.querySelectorAll('.chip').length).toBe(3);
+    button('Quitar filtro Sin asignar').click();
+
+    expect(changes).toEqual([{ ...DEFAULT_FILTERS, pendingClassification: true, unindexed: true }]);
+  });
+
+  it('limpiar quita todos los filtros y descarta la búsqueda a medio escribir', fakeAsync(() => {
+    render([incident], 0, 1, 1);
+    setFilters({ priority: 'Alta', unassigned: true });
+    type('cor');
+
+    button('Limpiar filtros').click();
+    fixture.detectChanges();
+    tick(300);
+
+    expect(changes).toEqual([DEFAULT_FILTERS]);
+    expect(searchBox().value).toBe('');
+  }));
+
+  it('desde una página que ya no existe vuelve a la última', () => {
+    render([], 7, 3, 41);
+
+    button('Página anterior').click();
+
+    expect(pages).toEqual([2]);
   });
 
   it('mantiene la misma altura con 0, 1, 3 o 20 incidentes, cargando o con error', () => {
@@ -106,16 +189,5 @@ describe('IncidentTableComponent (paginación)', () => {
     render([incident], 0, 3, 41);
 
     expect(element.querySelector('.table-footer')?.textContent).toContain('Mostrando 1 de 41 incidentes');
-  });
-
-  it('avisa de que la búsqueda solo revisa la página actual', () => {
-    render([incident], 0, 3, 41);
-    const search = element.querySelector<HTMLInputElement>('.search input')!;
-
-    search.value = 'no existe';
-    search.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect(element.querySelector('.page-note')?.textContent).toContain('solo revisan esta página');
   });
 });

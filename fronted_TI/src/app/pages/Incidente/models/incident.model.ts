@@ -125,6 +125,27 @@ export const INCIDENT_TYPES: IncidentType[] = ['Bug', 'Rendimiento', 'Acceso', '
 export const PRIORITIES: Priority[] = ['Alta', 'Media', 'Baja'];
 export const TECH_AREAS: TechArea[] = ['Infraestructura', 'Aplicaciones', 'Base de datos', 'Seguridad', 'Soporte a usuario'];
 
+/** Cuerpo de GET /api/incidents/kpis para el supervisor (RF-15). */
+export interface SupervisorKpisApiResponse {
+  role: 'SUPERVISOR';
+  open: number;
+  openLast7Days: number;
+  inProgress: number;
+  inProgressHighPriority: number;
+  resolvedThisMonth: number;
+  pendingClassification: number;
+}
+
+/** El mismo recurso para el técnico: solo cuenta sus incidentes. */
+export interface TechnicianKpisApiResponse {
+  role: 'TECHNICIAN';
+  toStart: number;
+  inProgress: number;
+  resolvedThisMonth: number;
+}
+
+export type IncidentKpisApiResponse = SupervisorKpisApiResponse | TechnicianKpisApiResponse;
+
 export interface IncidentKpi {
   label: string;
   value: string;

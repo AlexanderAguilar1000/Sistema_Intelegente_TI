@@ -1,12 +1,16 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthService } from '../Usuarios/services/auth.service';
 import { IncidentCreateDialogComponent } from './components/incident-create-dialog/incident-create-dialog.component';
 import { IncidentTableComponent } from './components/incident-table/incident-table.component';
 import { StatCardComponent } from './components/stat-card/stat-card.component';
-import { Incident, PriorityFilter } from './models/incident.model';
+import { Incident } from './models/incident.model';
 import { IncidentService } from './services/incident.service';
-import { buildKpis, buildTechnicianKpis, currentPeriod } from './utils/incident.util';
+import { currentPeriod } from './utils/incident.util';
+import { toKpiCards } from './utils/incident-kpi.util';
+import { IncidentFilters, filtersFromParams, filtersToParams } from './utils/incident-filters.util';
 
 @Component({
   selector: 'app-incidente',
@@ -19,9 +23,11 @@ export class IncidenteComponent {
   private service = inject(IncidentService);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   /** La ruta /mis-asignados reutiliza este componente con `data: { view: 'technician' }`. */
-  readonly isTechnicianView = inject(ActivatedRoute).snapshot.data['view'] === 'technician';
+  readonly isTechnicianView = this.route.snapshot.data['view'] === 'technician';
+  private readonly expectedRole = this.isTechnicianView ? 'Técnico' : 'Supervisor';
 
   // GET /api/incidents ya devuelve solo los asignados cuando el usuario activo es técnico.
   incidents = this.service.incidents;
@@ -30,12 +36,12 @@ export class IncidenteComponent {
   page = this.service.page;
   totalPages = this.service.totalPages;
   totalElements = this.service.totalElements;
-  priority = this.service.priorityFilter;
-  // No usan la página visible: así no cambian al paginar ni al filtrar.
-  kpis = computed(() => {
-    const incidents = this.service.kpiIncidents();
-    return this.isTechnicianView ? buildTechnicianKpis(incidents) : buildKpis(incidents);
+  /** Filtros leídos de la URL, para que se puedan enlazar (el Panel los usará) y sobrevivan a recargar. */
+  filters = toSignal(this.route.queryParamMap.pipe(map(filtersFromParams)), {
+    initialValue: filtersFromParams(this.route.snapshot.queryParamMap),
   });
+  // Vienen calculados del backend: no dependen de la página ni de los filtros de la tabla.
+  kpis = computed(() => toKpiCards(this.isTechnicianView ? 'TECHNICIAN' : 'SUPERVISOR', this.service.kpis()));
   userName = computed(() => this.auth.activeUser()?.fullName ?? '');
   period = currentPeriod().toUpperCase();
   createOpen = signal(false);
@@ -45,26 +51,38 @@ export class IncidenteComponent {
       const user = this.auth.activeUser();
       if (!user) return;
       // El selector de usuario no navega: si el rol activo no corresponde a la vista, cambia de ruta.
-      const expected = this.isTechnicianView ? 'Técnico' : 'Supervisor';
-      if (user.role !== expected) {
+      if (user.role !== this.expectedRole) {
         untracked(() => this.router.navigate([this.isTechnicianView ? '/incidentes' : '/mis-asignados']));
         return;
       }
       // Recarga cuando hay (o cambia) el usuario activo: la API exige X-User-Id.
-      untracked(() => {
-        this.service.loadIncidents();
-        this.service.loadKpiIncidents();
-      });
+      untracked(() => this.service.loadKpis());
+    });
+
+    // La URL manda: cada cambio de usuario, página, filtro o búsqueda pide su página al backend.
+    effect(() => {
+      const user = this.auth.activeUser();
+      const filters = this.filters();
+      if (user?.role !== this.expectedRole) return;
+      untracked(() => this.service.loadIncidents(filters));
     });
   }
 
   changePage(page: number): void {
-    this.service.loadIncidents(page, this.priority());
+    this.navigate({ ...this.filters(), page });
   }
 
-  /** Un filtro nuevo vuelve a la primera página. */
-  changePriority(priority: PriorityFilter): void {
-    this.service.loadIncidents(0, priority);
+  /** Escribe los filtros en la URL; la búsqueda no deja una entrada de historial por palabra. */
+  changeFilters(filters: IncidentFilters): void {
+    this.navigate(filters, filters.q !== this.filters().q);
+  }
+
+  private navigate(filters: IncidentFilters, replaceUrl = false): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: filtersToParams(filters),
+      replaceUrl,
+    });
   }
 
   openIncident(incident: Incident): void {

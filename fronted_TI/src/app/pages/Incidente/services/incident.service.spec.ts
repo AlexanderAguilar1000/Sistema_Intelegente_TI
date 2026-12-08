@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { IncidentApiResponse, IncidentListApiResponse } from '../models/incident.model';
+import { IncidentApiResponse, IncidentKpisApiResponse, IncidentListApiResponse } from '../models/incident.model';
+import { DEFAULT_FILTERS } from '../utils/incident-filters.util';
 import { IncidentService } from './incident.service';
 
 /** RF-8: el listado se pide paginado al backend. */
@@ -62,7 +63,7 @@ describe('IncidentService (listado paginado)', () => {
   });
 
   it('envía la página y la prioridad como parámetros de consulta', () => {
-    service.loadIncidents(2, 'Alta');
+    service.loadIncidents({ ...DEFAULT_FILTERS, page: 2, priority: 'Alta' });
 
     const request = expectList('20');
     expect(request.request.params.get('page')).toBe('2');
@@ -70,33 +71,65 @@ describe('IncidentService (listado paginado)', () => {
     request.flush(pageOf({ page: 2 }));
 
     expect(service.page()).toBe(2);
-    expect(service.priorityFilter()).toBe('Alta');
+    expect(service.filters().priority).toBe('Alta');
+  });
+
+  it('envía al backend el estado, la búsqueda y los filtros del Panel', () => {
+    service.loadIncidents({
+      ...DEFAULT_FILTERS,
+      status: 'Resuelto',
+      q: 'correo',
+      pendingClassification: true,
+      unassigned: true,
+      unindexed: true,
+    });
+
+    const request = expectList('20');
+    const { params } = request.request;
+    expect(params.get('status')).toBe('RESOLVED');
+    expect(params.get('q')).toBe('correo');
+    expect(params.get('classification')).toBe('PENDING');
+    expect(params.get('unassigned')).toBe('true');
+    expect(params.get('unindexed')).toBe('true');
+    request.flush(pageOf());
   });
 
   it('cancela la petición anterior si se pide otra página antes de que responda', () => {
-    service.loadIncidents(0);
+    service.loadIncidents();
     const first = expectList('20');
 
-    service.loadIncidents(1);
+    service.loadIncidents({ ...DEFAULT_FILTERS, page: 1 });
 
     expect(first.cancelled).toBeTrue();
     expectList('20').flush(pageOf({ page: 1 }));
     expect(service.page()).toBe(1);
   });
 
-  it('carga los incidentes de los indicadores sin tocar la página visible', () => {
-    service.loadKpiIncidents();
+  const kpis: IncidentKpisApiResponse = { role: 'TECHNICIAN', toStart: 2, inProgress: 3, resolvedThisMonth: 4 };
 
-    const request = expectList('100');
-    expect(request.request.params.has('priority')).toBeFalse();
-    request.flush(pageOf({ size: 100 }));
+  const expectKpis = (): TestRequest => http.expectOne('/api/incidents/kpis');
 
-    expect(service.kpiIncidents().length).toBe(1);
+  it('pide los indicadores al backend sin tocar el listado', () => {
+    service.loadKpis();
+    expectKpis().flush(kpis);
+
+    expect(service.kpis()).toEqual(kpis);
     expect(service.incidents()).toEqual([]);
   });
 
+  it('si fallan los indicadores no conserva los anteriores', () => {
+    service.loadKpis();
+    expectKpis().flush(kpis);
+
+    service.loadKpis();
+    expect(service.kpis()).toBeNull();
+    expectKpis().flush('error', { status: 500, statusText: 'Server Error' });
+
+    expect(service.kpis()).toBeNull();
+  });
+
   it('al registrar un incidente recarga la primera página y los indicadores', () => {
-    service.loadIncidents(2, 'Baja');
+    service.loadIncidents({ ...DEFAULT_FILTERS, page: 2, priority: 'Baja' });
     expectList('20').flush(pageOf({ page: 2 }));
 
     service.createIncident({ title: 'Nuevo', description: 'Detalle' }).subscribe();
@@ -106,6 +139,6 @@ describe('IncidentService (listado paginado)', () => {
     expect(list.request.params.get('page')).toBe('0');
     expect(list.request.params.get('priority')).toBe('LOW');
     list.flush(pageOf());
-    expectList('100').flush(pageOf({ size: 100 }));
+    expectKpis().flush(kpis);
   });
 });
