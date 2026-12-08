@@ -166,7 +166,7 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-49 · Resumen del Panel: indicadores de acción y distribución** — RF-16
   **Hecho cuando:** `GET /api/incidents/summary` devuelve los conteos sin asignar, alta prioridad abiertos, pendientes de clasificación y sin indexar, y la distribución por prioridad de los abiertos clasificados (sin los pendientes); un técnico recibe 403 con mensaje en español; tests.
 
-- [ ] **T-50 · Lista "Requiere atención" con umbrales de espera** — RF-16
+- [x] **T-50 · Lista "Requiere atención" con umbrales de espera** — RF-16
   **Hecho cuando:** el resumen incluye como mucho 5 alertas con motivo (sin clasificar, sin asignar, sin iniciar) y horas de espera, ordenadas por prioridad y después por espera, y el total de alertas; los umbrales (4 h, 24 h, 72 h) se leen de `application.properties`; con `Clock` fijo un incidente justo por debajo del umbral no aparece y uno por encima sí; tras una reasignación la espera cuenta desde la nueva asignación; tests.
 
 - [ ] **T-51 · Carga por técnico** — RF-16

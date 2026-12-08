@@ -43,6 +43,7 @@ import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.service.RoleGuard;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -71,6 +72,7 @@ public class IncidentService {
     private final RoleGuard roleGuard;
     private final AuditService auditService;
     private final AiClient aiClient;
+    private final Clock clock;
 
     /**
      * Registra un incidente en estado Registrado y lo clasifica con la IA en el mismo registro
@@ -313,7 +315,7 @@ public class IncidentService {
                         ? IncidentAction.ASSIGN
                         : IncidentAction.REASSIGN;
         IncidentStatus target = stateMachine.transition(incident.getStatus(), action);
-        incident.assignTo(technician, activeUser, target, Instant.now());//asgina el icidente
+        incident.assignTo(technician, activeUser, target, clock.instant());//asgina el icidente
         auditService.record(
                 id,
                 action == IncidentAction.ASSIGN

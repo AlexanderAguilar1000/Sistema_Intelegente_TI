@@ -8,15 +8,26 @@ import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.Incide
 
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ActionCountsResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.AttentionItemResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.AttentionResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentSummaryResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.AttentionReason;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.WaitThresholds;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.service.RoleGuard;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +38,15 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @RequiredArgsConstructor
+@EnableConfigurationProperties(WaitThresholds.class)
 public class IncidentSummaryService {
+
+    private static final int MAX_ALERTS = 5;
 
     private final IncidentRepository incidentRepository;
     private final RoleGuard roleGuard;
     private final Clock clock;
+    private final WaitThresholds waitThresholds;
 
     @Transactional(readOnly = true)
     public IncidentSummaryResponse getSummary(User activeUser) {
@@ -39,11 +54,13 @@ public class IncidentSummaryService {
         Map<Priority, Long> priorityDistribution = openByPriority();//lista de prioridades con sus cantidades
         ActionCountsResponse actionCounts =
                 new ActionCountsResponse(
-                        count(unassigned()),/catidad de no asignado
+                        count(unassigned()),//catidad de no asignado
                         priorityDistribution.get(Priority.HIGH),//incidentes con prioridad alta
                         count(pendingClassification()),//cantidad de pendiente de clasificación 
                         count(unindexed()));//cantidad de no indexado
-        return new IncidentSummaryResponse(clock.instant(), actionCounts, priorityDistribution);
+        Instant now = clock.instant();
+        return new IncidentSummaryResponse(
+                now, actionCounts, attention(now), priorityDistribution);
     }
 
     /**
@@ -67,6 +84,52 @@ public class IncidentSummaryService {
             distribution.put(priority, count(open().and(hasPriority(priority))));
         }
         return distribution;//cantidad de incidentes abiertos por prioridad
+    }
+
+    /** Las alertas más urgentes y cuántas hay en total (RF-16). */
+    //REVISAR ESTA PARTDE DE AQUI INSTANT
+    //LISTA DE INCIDENTES que necesitan atención 
+    private AttentionResponse attention(Instant now) {
+        Page<Incident> alerts =
+                incidentRepository.findNeedingAttention(//devuelve una lista de incidentes que necesitan atención 
+                        now.minus(waitThresholds.of(Priority.HIGH)),
+                        now.minus(waitThresholds.of(Priority.MEDIUM)),
+                        now.minus(waitThresholds.of(Priority.LOW)),
+                        PageRequest.of(0, MAX_ALERTS));
+        return new AttentionResponse(
+                alerts.getTotalElements(),
+                alerts.stream().map(incident -> toAlert(incident, now)).toList());
+    }//Stream una forma de procesar elementos 
+
+    /** La espera de un Asignado cuenta desde su última asignación; la del resto, desde su alta. */
+    private AttentionItemResponse toAlert(Incident incident, Instant now) {
+        AttentionReason reason = reasonOf(incident);//si los incidentes estan pendiente de clasificación 
+        Instant waitingSince =
+                reason == AttentionReason.NOT_STARTED
+                        ? incident.getAssignedAt()
+                        : incident.getCreatedAt();
+        return new AttentionItemResponse(
+                incident.getId(),
+                codeOf(incident),
+                incident.getTitle(),
+                incident.getPriority(),
+                reason,
+                Duration.between(waitingSince, now).toHours());
+    }
+
+    private static AttentionReason reasonOf(Incident incident) {
+        if (incident.getClassificationStatus() == ClassificationStatus.PENDING) {
+            return AttentionReason.PENDING_CLASSIFICATION;
+        }
+        return incident.getStatus() == IncidentStatus.ASSIGNED
+                ? AttentionReason.NOT_STARTED
+                : AttentionReason.UNASSIGNED;
+    }
+
+    /** Código visible {@code INC-AAAA-NNNN}, el mismo que muestran el listado y el detalle. */
+    private String codeOf(Incident incident) {
+        int year = incident.getCreatedAt().atZone(clock.getZone()).getYear();
+        return "INC-%d-%04d".formatted(year, incident.getId());
     }
 
     private long count(Specification<Incident> conditions) {
