@@ -163,7 +163,7 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-48 · Calcular los indicadores de volumen en el backend** — RF-15
   **Hecho cuando:** `GET /api/incidents/kpis` devuelve al supervisor abiertos (y creados en 7 días), en progreso (y de prioridad alta), resueltos este mes por fecha de resolución y pendientes de clasificación, y al técnico por iniciar, en progreso y resueltos este mes solo de los suyos; con `Clock` fijo, un incidente creado el mes anterior y resuelto este mes cuenta; tests.
 
-- [ ] **T-49 · Resumen del Panel: indicadores de acción y distribución** — RF-16
+- [x] **T-49 · Resumen del Panel: indicadores de acción y distribución** — RF-16
   **Hecho cuando:** `GET /api/incidents/summary` devuelve los conteos sin asignar, alta prioridad abiertos, pendientes de clasificación y sin indexar, y la distribución por prioridad de los abiertos clasificados (sin los pendientes); un técnico recibe 403 con mensaje en español; tests.
 
 - [ ] **T-50 · Lista "Requiere atención" con umbrales de espera** — RF-16

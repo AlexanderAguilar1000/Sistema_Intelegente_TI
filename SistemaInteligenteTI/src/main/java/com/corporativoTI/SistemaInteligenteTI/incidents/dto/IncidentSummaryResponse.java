@@ -1,0 +1,17 @@
+package com.corporativoTI.SistemaInteligenteTI.incidents.dto;
+
+import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
+import java.time.Instant;
+import java.util.Map;
+
+/**
+ * Resumen del Panel del supervisor (RF-16).
+ *
+ * @param generatedAt hora del servidor en que se calcularon los valores
+ * @param actionCounts indicadores de acción
+ * @param priorityDistribution abiertos clasificados de cada prioridad, incluidas las que tienen cero
+ */
+public record IncidentSummaryResponse(
+        Instant generatedAt,
+        ActionCountsResponse actionCounts,
+        Map<Priority, Long> priorityDistribution) {}

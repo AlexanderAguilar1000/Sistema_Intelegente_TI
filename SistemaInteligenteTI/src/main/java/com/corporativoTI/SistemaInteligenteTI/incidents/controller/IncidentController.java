@@ -11,11 +11,13 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentKpisResponse
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentSummaryResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentAnalysisResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentAnalysisService;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentKpiService;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentService;
+import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentSummaryService;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.web.ActiveUser;
@@ -32,7 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Registro (RF-3), listado paginado y filtrado (RF-8), indicadores (RF-15), detalle (RF-9) y clasificación manual (RF-6) de incidentes. */
+/** Registro (RF-3), listado paginado y filtrado (RF-8), indicadores (RF-15), resumen del Panel (RF-16), detalle (RF-9) y clasificación manual (RF-6) de incidentes. */
 @RestController
 @RequestMapping("/api/incidents")
 @RequiredArgsConstructor
@@ -41,6 +43,7 @@ public class IncidentController {
     private final IncidentService incidentService;
     private final IncidentAnalysisService incidentAnalysisService;
     private final IncidentKpiService incidentKpiService;
+    private final IncidentSummaryService incidentSummaryService;
 
     @PostMapping("/{id}/analysis")
     public IncidentAnalysisResponse analyzeIncident(
@@ -76,6 +79,11 @@ public class IncidentController {
     @GetMapping("/kpis")
     public IncidentKpisResponse getKpis(@ActiveUser User activeUser) {
         return incidentKpiService.getKpis(activeUser);
+    }
+
+    @GetMapping("/summary")
+    public IncidentSummaryResponse getSummary(@ActiveUser User activeUser) {
+        return incidentSummaryService.getSummary(activeUser);
     }
 
     @GetMapping("/{id}")

@@ -54,7 +54,7 @@ public final class IncidentSpecifications {
     }
 
     /**
-     * Incidentes de una prioridad. Los pendientes de clasificar no tienen prioridad, así que quedan
+     * Incidentes que tienen una prioridad. Los pendientes de clasificar no tienen prioridad, así que quedan
      * fuera.
      *
      * <p>SQL: {@code priority = :priority}
@@ -177,6 +177,8 @@ public final class IncidentSpecifications {
      * @return la condición
      */
     public static Specification<Incident> titleOrCodeContains(String text) {
+        //aqui tiene todo lo necesario para hacer la conslta sql  solo lo crea la consulta no la ejecuta en indidenteservice en la linea 198 lo ejecuta 
+        //la base de dtos y extrae la consulta para mostrar los incidentes que cumplen con esos requerimientos 
         String pattern = "%" + escapeWildcards(text.toLowerCase(Locale.ROOT)) + "%";
         return (root, query, builder) ->
                 builder.or(
