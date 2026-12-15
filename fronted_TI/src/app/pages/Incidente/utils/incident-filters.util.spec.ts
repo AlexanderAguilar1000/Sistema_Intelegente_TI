@@ -19,6 +19,7 @@ describe('filtros del listado', () => {
       classification: 'PENDING',
       unassigned: 'true',
       unindexed: 'true',
+      open: 'true',
     };
 
     const filters = read(params);
@@ -31,6 +32,7 @@ describe('filtros del listado', () => {
       pendingClassification: true,
       unassigned: true,
       unindexed: true,
+      open: true,
     });
     expect(filtersToParams(filters)).toEqual(params);
   });
@@ -42,6 +44,7 @@ describe('filtros del listado', () => {
       status: 'toString',
       classification: 'OTRA',
       unassigned: 'si',
+      open: 'quizas',
     });
 
     expect(filters).toEqual(DEFAULT_FILTERS);

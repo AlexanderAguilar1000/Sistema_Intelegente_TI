@@ -1,0 +1,88 @@
+<div class="page-wrap">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Centro de operaciones</p>
+      <h1>Panel</h1>
+      <p class="subtitle">Lo que requiere tu atención ahora.</p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="panel-error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-retry" (click)="reload()">Reintentar</button>
+    </div>
+  } @else if (!summary()) {
+    <div class="skeleton-wrap" aria-busy="true" aria-label="Cargando el Panel">
+      <div class="action-cards">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton skeleton-card"></div>
+        }
+      </div>
+      <div class="panel-grid">
+        <div class="skeleton skeleton-block"></div>
+        <div class="skeleton skeleton-block"></div>
+      </div>
+    </div>
+  } @else {
+    <section class="action-cards" aria-label="Indicadores de acción">
+      @for (card of cards(); track card.label) {
+        <a class="action-link" [routerLink]="['/incidentes']" [queryParams]="card.queryParams">
+          <app-stat-card [kpi]="card" [period]="period" />
+        </a>
+      }
+    </section>
+
+    <div class="panel-grid">
+      <section class="panel-card" aria-labelledby="attention-title">
+        <h2 id="attention-title">Requiere atención</h2>
+        @if (alerts().length) {
+          <ul class="attention-list">
+            @for (alert of alerts(); track alert.id) {
+              <li>
+                <a [routerLink]="['/incidentes', alert.id]">
+                  <app-priority-badge [priority]="alert.priority" />
+                  <span class="alert-text">
+                    <span class="alert-title"><span class="alert-code">{{ alert.code }}</span> {{ alert.title }}</span>
+                    <span class="alert-reason">{{ alert.text }}</span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+          <p class="attention-total">Mostrando {{ alerts().length }} de {{ alertsTotal() }} {{ alertsTotal() === 1 ? 'alerta' : 'alertas' }}</p>
+        } @else {
+          <p class="attention-empty">Todo al día ✓</p>
+        }
+      </section>
+
+      <div class="panel-side">
+        <section class="panel-card" aria-labelledby="load-title">
+          <h2 id="load-title">Carga por técnico</h2>
+          <p class="hint">Incidentes asignados o en progreso.</p>
+          @for (tech of technicianBars(); track tech.id) {
+            <div class="load-row bar-row">
+              <span class="bar-label"><strong>{{ tech.name }}</strong> <small>{{ tech.area }}</small></span>
+              <span class="bar-track"><span class="bar-fill" [style.width.%]="tech.width"></span></span>
+              <span class="bar-count">{{ tech.value }}</span>
+            </div>
+          } @empty {
+            <p class="load-empty">No hay técnicos registrados.</p>
+          }
+        </section>
+
+        <section class="panel-card" aria-labelledby="priority-title">
+          <h2 id="priority-title">Por prioridad</h2>
+          <p class="hint">Incidentes abiertos ya clasificados.</p>
+          @for (bar of priorityBars(); track bar.label) {
+            <div class="priority-row bar-row" [attr.data-priority]="bar.label">
+              <span class="bar-label">{{ bar.label }}</span>
+              <span class="bar-track"><span class="bar-fill" [style.width.%]="bar.width"></span></span>
+              <span class="bar-count">{{ bar.value }}</span>
+            </div>
+          }
+        </section>
+      </div>
+    </div>
+  }
+</div>

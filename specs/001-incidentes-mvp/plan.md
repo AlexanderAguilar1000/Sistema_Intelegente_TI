@@ -19,7 +19,7 @@ Solo presentación: ningún cálculo de estado ni regla de negocio; habilita o d
 - `core/` — interceptor que añade el usuario activo a cada petición, manejo de errores, guardas de ruta según el rol del usuario activo (RF-1), servicio de configuración.
 - `user-switcher/` — selector del usuario activo a partir de la lista que devuelve el backend (RF-1).
 - `technicians/` — alta de técnico con selector de área (RF-2).
-- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (prioridad, estado, pendientes, sin asignar, sin indexar, búsqueda) y aviso de lista vacía (RF-8). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
+- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (prioridad, estado, pendientes, sin asignar, sin indexar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
 - `incidents/detail/` — detalle, acciones de iniciar, analizar, resolver y cerrar sin solución (RF-9, RF-10, RF-11, RF-12, RF-14).
 - `incidents/create/` — formulario de registro con aviso de no escribir contraseñas (RF-3, RNF-4).
 - `incidents/classification/` — corrección manual y reintento de clasificación (RF-4, RF-6).
@@ -98,7 +98,7 @@ Restricciones que hacen cumplir la spec en la propia base de datos:
 | `GET /api/technicians?area=` | RF-7 |
 | `GET /api/catalogs` | RF-5 |
 | `POST /api/incidents` | RF-3, RF-4 |
-| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&unindexed=&q=` (paginado) | RF-8 |
+| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&unindexed=&open=&q=` (paginado) | RF-8 |
 | `GET /api/incidents/kpis` (indicadores de volumen según el rol) | RF-15 |
 | `GET /api/incidents/summary` (resumen del Panel, solo supervisor) | RF-16 |
 | `GET /api/incidents/{id}` | RF-9 |
@@ -115,7 +115,7 @@ Toda petición que actúe sobre incidentes lleva la cabecera `X-User-Id` con el 
 
 Errores homogéneos: `{ "errorCode": "...", "message": "<en español>" }`. 400 si falta o no existe el usuario activo, 403 cuando el rol no permite la acción o el incidente no es del técnico (RF-1, RF-9, RF-16), 409 para transición inválida o conflicto de versión (RF-7, RF-10, RF-12), 422 para validación (RF-3, RF-12, RF-14) y para parámetros de listado inválidos, como `size` fuera de 1…100 o una página negativa (RF-8).
 
-**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden es fijo: `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable. `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `unindexed=true` los Resueltos sin indexar y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
+**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden es fijo: `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable. `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `unindexed=true` los Resueltos sin indexar, `open=true` los que no están Resueltos ni Cerrados (la misma regla de "abierto" que usan los indicadores) y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
 ```json
 { "incidents": [ { "id": 42, "code": "INC-0042", "...": "..." } ],
   "empty": false, "message": null,

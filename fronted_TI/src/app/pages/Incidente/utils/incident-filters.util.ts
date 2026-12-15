@@ -13,6 +13,8 @@ export interface IncidentFilters {
   pendingClassification: boolean;
   unassigned: boolean;
   unindexed: boolean;
+  /** Ni Resueltos ni Cerrados. */
+  open: boolean;
 }
 
 export const DEFAULT_FILTERS: IncidentFilters = {
@@ -23,6 +25,7 @@ export const DEFAULT_FILTERS: IncidentFilters = {
   pendingClassification: false,
   unassigned: false,
   unindexed: false,
+  open: false,
 };
 
 /** Etiqueta de un código de la URL; 'all' si falta o no se reconoce. */
@@ -40,6 +43,7 @@ export function filtersFromParams(params: ParamMap): IncidentFilters {
     pendingClassification: params.get('classification') === 'PENDING',
     unassigned: params.get('unassigned') === 'true',
     unindexed: params.get('unindexed') === 'true',
+    open: params.get('open') === 'true',
   };
 }
 
@@ -56,5 +60,6 @@ export function filtersToParams(filters: IncidentFilters): Params {
   if (filters.pendingClassification) params['classification'] = 'PENDING';
   if (filters.unassigned) params['unassigned'] = 'true';
   if (filters.unindexed) params['unindexed'] = 'true';
+  if (filters.open) params['open'] = 'true';
   return params;
 }

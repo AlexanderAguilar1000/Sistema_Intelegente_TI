@@ -203,7 +203,7 @@ public class IncidentService {
         //el map transforma cada incidente de la pagina en un IncidentResponse y to list lo pone en una lista
         List<IncidentResponse> incidents =
                 unreachable
-                        ? List.of()
+                        ? List.of() //lista vacia inmutable
                         : visible.getContent().stream().map(IncidentService::toResponse).toList();
         return IncidentListResponse.of(
                 incidents, page, size, visible.getTotalElements(), visible.getTotalPages());
@@ -230,6 +230,9 @@ public class IncidentService {
         }
         if (filter.unindexed()) {
             conditions.add(IncidentSpecifications.unindexed());
+        }
+        if (filter.open()) {
+            conditions.add(IncidentSpecifications.open());
         }
         if (filter.query() != null && !filter.query().isBlank()) {
             conditions.add(IncidentSpecifications.titleOrCodeContains(filter.query().strip()));

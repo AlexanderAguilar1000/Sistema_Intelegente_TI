@@ -9,6 +9,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
  *
  * @param unassigned solo los registrados y ya clasificados
  * @param unindexed solo los resueltos que quedaron fuera del histórico
+ * @param open solo los incidentes abiertos, es decir, ni Resueltos ni Cerrados
  * @param query texto a buscar en el título o el código
  */
 public record IncidentListFilter(
@@ -17,4 +18,5 @@ public record IncidentListFilter(
         ClassificationFilter classification,
         boolean unassigned,
         boolean unindexed,
+        boolean open,
         String query) {}

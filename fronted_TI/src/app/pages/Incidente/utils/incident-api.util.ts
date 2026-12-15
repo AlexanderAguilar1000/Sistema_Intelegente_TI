@@ -32,7 +32,7 @@ const TYPE_LABEL: Record<string, IncidentType> = {
   CONFIGURATION: 'Configuración',
 };
 
-const AREA_LABEL: Record<string, TechArea> = {
+export const AREA_LABEL: Record<string, TechArea> = {
   INFRASTRUCTURE: 'Infraestructura',
   APPLICATIONS: 'Aplicaciones',
   DATABASE: 'Base de datos',

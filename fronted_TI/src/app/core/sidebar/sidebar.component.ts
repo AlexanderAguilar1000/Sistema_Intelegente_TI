@@ -2,7 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 export type SidebarRole = 'Supervisor' | 'Técnico';
-export type SidebarIcon = 'clipboard-list' | 'plus' | 'settings' | 'user-check';
+export type SidebarIcon = 'clipboard-list' | 'layout-dashboard' | 'plus' | 'settings' | 'user-check';
 
 export interface SidebarUser {
   fullName: string;
@@ -17,8 +17,8 @@ interface NavItem {
 }
 
 const SUPERVISOR_NAV: NavItem[] = [
+  { label: 'Panel', icon: 'layout-dashboard', route: '/panel' },
   { label: 'Incidentes', icon: 'clipboard-list', route: '/incidentes' },
-  { label: 'Registrar incidente', icon: 'plus', route: '/incidentes/nuevo' },
   { label: 'Administración', icon: 'settings', route: '/administracion' },
 ];
 

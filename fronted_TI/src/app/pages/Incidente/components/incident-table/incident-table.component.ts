@@ -8,12 +8,13 @@ import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 
 const SEARCH_DELAY_MS = 300;
 
-type ChipKey = 'pendingClassification' | 'unassigned' | 'unindexed';
+type ChipKey = 'pendingClassification' | 'unassigned' | 'unindexed' | 'open';
 
 const CHIPS: { key: ChipKey; label: string }[] = [
   { key: 'pendingClassification', label: 'Pendientes de clasificación' },
   { key: 'unassigned', label: 'Sin asignar' },
   { key: 'unindexed', label: 'Sin indexar' },
+  { key: 'open', label: 'Solo abiertos' },
 ];
 
 @Component({

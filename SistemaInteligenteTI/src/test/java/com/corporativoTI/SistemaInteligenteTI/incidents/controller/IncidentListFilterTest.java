@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -227,11 +228,94 @@ class IncidentListFilterTest {
     }
 
     @Test
+    void openMeansNotResolvedNorClosedWhetherAssignedOrNot() throws Exception {
+        create("T56 registrado", IncidentStatus.REGISTERED, null, Priority.LOW);
+        create("T56 pendiente", IncidentStatus.REGISTERED, null, null);
+        create("T56 asignado", IncidentStatus.ASSIGNED, technicianA, Priority.LOW);
+        create("T56 en progreso", IncidentStatus.IN_PROGRESS, technicianA, Priority.LOW);
+        createResolved("T56 resuelto", true, Priority.LOW);
+        create(
+                "T56 cerrado",
+                IncidentStatus.CLOSED_WITHOUT_SOLUTION,
+                technicianA,
+                Priority.LOW);
+
+        listAs(supervisor, "open", "true")
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                "$.incidents[*].title",
+                                hasItems(
+                                        "T56 registrado",
+                                        "T56 pendiente",
+                                        "T56 asignado",
+                                        "T56 en progreso")))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T56 resuelto"))))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T56 cerrado"))))
+                .andExpect(
+                        jsonPath("$.totalElements")
+                                .value(
+                                        countInDatabase(
+                                                i ->
+                                                        i.getStatus() != IncidentStatus.RESOLVED
+                                                                && i.getStatus()
+                                                                        != IncidentStatus
+                                                                                .CLOSED_WITHOUT_SOLUTION)));
+    }
+
+    @Test
+    void openHighPriorityListMatchesTheSummaryIndicator() throws Exception {
+        create("T56 alta abierta", IncidentStatus.REGISTERED, null, Priority.HIGH);
+        create("T56 alta en progreso", IncidentStatus.IN_PROGRESS, technicianA, Priority.HIGH);
+        createResolved("T56 alta resuelta", true, Priority.HIGH);
+        create(
+                "T56 alta cerrada",
+                IncidentStatus.CLOSED_WITHOUT_SOLUTION,
+                technicianA,
+                Priority.HIGH);
+        create("T56 baja abierta", IncidentStatus.REGISTERED, null, Priority.LOW);
+
+        long highPriorityOpen =
+                countInDatabase(
+                        i ->
+                                i.getPriority() == Priority.HIGH
+                                        && i.getStatus() != IncidentStatus.RESOLVED
+                                        && i.getStatus()
+                                                != IncidentStatus.CLOSED_WITHOUT_SOLUTION);
+
+        listAs(supervisor, "open", "true", "priority", "HIGH")
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath(
+                                "$.incidents[*].title",
+                                hasItems("T56 alta abierta", "T56 alta en progreso")))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T56 alta resuelta"))))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T56 alta cerrada"))))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T56 baja abierta"))))
+                .andExpect(jsonPath("$.totalElements").value(highPriorityOpen));
+
+        mockMvc.perform(get("/api/incidents/summary").header(USER_HEADER, supervisor.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actionCounts.highPriorityOpen").value(highPriorityOpen));
+    }
+
+    @Test
+    void technicianOpenFilterStaysWithinItsOwnIncidents() throws Exception {
+        create("T56 mío abierto", IncidentStatus.ASSIGNED, technicianA, Priority.LOW);
+        createResolved("T56 mío resuelto", true, Priority.LOW);
+        create("T56 ajeno abierto", IncidentStatus.ASSIGNED, technicianB, Priority.LOW);
+
+        listAs(technicianA, "open", "true")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidents[*].title", contains("T56 mío abierto")));
+    }
+
+    @Test
     void falseFlagsAndBlankSearchDoNotFilter() throws Exception {
         create("T47 asignado", IncidentStatus.ASSIGNED, technicianA, Priority.LOW);
         createResolved("T47 indexado", true, Priority.LOW);
 
-        listAs(technicianA, "unassigned", "false", "unindexed", "false", "q", "   ")
+        listAs(technicianA, "unassigned", "false", "unindexed", "false", "open", "false", "q", "   ")
                 .andExpect(status().isOk())
                 .andExpect(
                         jsonPath(
@@ -368,6 +452,7 @@ class IncidentListFilterTest {
         "classification, AI_CLASSIFIED",
         "unassigned, quizas",
         "unindexed, 2",
+        "open, quizas",
     })
     void invalidFilterValueIsRejectedWith422(String name, String value) throws Exception {
         listAs(supervisor, name, value)

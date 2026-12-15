@@ -67,12 +67,13 @@ public class IncidentController {
             @RequestParam(required = false) ClassificationFilter classification,//para que clasifique los pendientes
             @RequestParam(defaultValue = "false") boolean unassigned,
             @RequestParam(defaultValue = "false") boolean unindexed,
+            @RequestParam(defaultValue = "false") boolean open,
             @RequestParam(name = "q", required = false) String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         IncidentListFilter filter =
                 new IncidentListFilter(
-                        priority, status, classification, unassigned, unindexed, query);
+                        priority, status, classification, unassigned, unindexed, open, query);
         return incidentService.listIncidents(activeUser, filter, page, size);
     }
 

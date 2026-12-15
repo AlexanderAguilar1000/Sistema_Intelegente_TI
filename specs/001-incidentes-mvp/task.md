@@ -178,7 +178,10 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-53 · Indicadores de Incidentes y Mis asignados desde el backend** — RF-15
   **Hecho cuando:** las tarjetas de ambas pantallas pintan los valores de `GET /api/incidents/kpis`, se eliminan `buildKpis` y `buildTechnicianKpis`, y los valores no cambian al pasar de página; `npm test` en verde.
 
-- [ ] **T-54 · Pantalla del Panel del supervisor** — RF-16
+- [x] **T-56 · Filtrar el listado por incidentes abiertos** — RF-8, RF-16
+  **Hecho cuando:** `GET /api/incidents?open=true` devuelve solo los Registrados, Asignados y En progreso (excluye Resueltos y Cerrados), se combina con `priority=HIGH` y su total coincide con el indicador "Alta prioridad" del resumen del Panel; `open=false` o ausente no filtra y un valor no booleano devuelve 422; tests. *(Es previa a T-54: el indicador del Panel enlaza con este filtro.)*
+
+- [x] **T-54 · Pantalla del Panel del supervisor** — RF-16
   **Hecho cuando:** el Panel muestra las cuatro tarjetas de acción (reutilizando `app-stat-card`), cada una abre el listado de Incidentes con su filtro; la lista "Requiere atención" abre el detalle al pulsar una fila; la carga por técnico y la distribución por prioridad se dibujan con barras en CSS sin librerías; hay estados de carga, vacío ("Todo al día") y error con reintento; en móvil pasa a una columna y tarjetas 2×2.
 
 - [ ] **T-55 · El Panel como entrada del supervisor** — RF-1, RF-16
