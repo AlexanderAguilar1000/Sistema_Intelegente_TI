@@ -52,7 +52,7 @@ export class IncidenteComponent {
       if (!user) return;
       // El selector de usuario no navega: si el rol activo no corresponde a la vista, cambia de ruta.
       if (user.role !== this.expectedRole) {
-        untracked(() => this.router.navigate([this.isTechnicianView ? '/incidentes' : '/mis-asignados']));
+        untracked(() => this.router.navigate([this.isTechnicianView ? '/panel' : '/mis-asignados']));
         return;
       }
       // Recarga cuando hay (o cambia) el usuario activo: la API exige X-User-Id.

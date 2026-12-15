@@ -27,6 +27,7 @@ export function roleLine(user: AppUser): string {
   return user.area ? `${user.role} · ${user.area}` : user.role;
 }
 
+/** Página de entrada de cada rol (RF-16): el Panel para el supervisor, "Mis asignados" para el técnico. */
 export function homeRouteFor(user: AppUser): string {
-  return user.role === 'Supervisor' ? '/incidentes' : '/mis-asignados';
+  return user.role === 'Supervisor' ? '/panel' : '/mis-asignados';
 }

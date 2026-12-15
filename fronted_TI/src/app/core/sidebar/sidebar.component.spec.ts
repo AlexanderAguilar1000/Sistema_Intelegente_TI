@@ -22,7 +22,7 @@ describe('SidebarComponent', () => {
     const menu = links(render({ fullName: 'Ana Sup', role: 'Supervisor' }));
 
     expect(menu[0]).toEqual(['Panel', '/panel']);
-    expect(menu.map(([label]) => label)).toEqual(['Panel', 'Incidentes', 'Registrar incidente', 'Administración']);
+    expect(menu.map(([label]) => label)).toEqual(['Panel', 'Incidentes', 'Administración']);
   });
 
   it('el técnico no ve el Panel', () => {

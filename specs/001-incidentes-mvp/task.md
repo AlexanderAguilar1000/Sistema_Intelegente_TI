@@ -184,7 +184,7 @@ Nace de `specs/pendiente/panel-supervisor.md` y de la revisión de `kpis()`, que
 - [x] **T-54 · Pantalla del Panel del supervisor** — RF-16
   **Hecho cuando:** el Panel muestra las cuatro tarjetas de acción (reutilizando `app-stat-card`), cada una abre el listado de Incidentes con su filtro; la lista "Requiere atención" abre el detalle al pulsar una fila; la carga por técnico y la distribución por prioridad se dibujan con barras en CSS sin librerías; hay estados de carga, vacío ("Todo al día") y error con reintento; en móvil pasa a una columna y tarjetas 2×2.
 
-- [ ] **T-55 · El Panel como entrada del supervisor** — RF-1, RF-16
+- [x] **T-55 · El Panel como entrada del supervisor** — RF-1, RF-16
   **Hecho cuando:** "Panel" es la primera opción del menú del supervisor y su página de entrada, al elegir un técnico en el selector se le lleva a "Mis asignados", y la guarda de ruta impide al técnico abrir el Panel; test de la guarda.
 
 ## Bloque 7 — Cierre
