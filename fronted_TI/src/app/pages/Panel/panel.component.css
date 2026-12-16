@@ -9,16 +9,19 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.04em; color
 .action-link { display: block; color: inherit; text-decoration: none; border-radius: 18px; }
 .action-link:focus-visible { outline: 2px solid #7baaf0; outline-offset: 2px; }
 
-.panel-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; align-items: start; }
+.panel-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
 .panel-side { display: grid; gap: 20px; }
 .panel-card { padding: 20px 22px; border: 1px solid #e0e6ef; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px #16294b08; }
 .panel-card h2 { margin: 0; font-size: 17px; font-weight: 600; color: #1d2733; }
+/* Las dos columnas miden lo mismo: la lista reparte el alto y el total queda al pie. */
+.attention-card { display: flex; flex-direction: column; }
 .hint { margin: 4px 0 14px; color: #637083; font-size: 13px; }
 .panel-card h2:only-child { margin-bottom: 14px; }
 
-.attention-list { margin: 14px 0 0; padding: 0; list-style: none; }
+.attention-list { flex: 1; display: flex; flex-direction: column; margin: 14px 0 0; padding: 0; list-style: none; }
+.attention-list li { flex: 1; display: flex; max-height: 96px; }
 .attention-list li + li { border-top: 1px solid #eef1f5; }
-.attention-list a { display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-radius: 8px; color: inherit; text-decoration: none; }
+.attention-list a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 6px; border-radius: 8px; color: inherit; text-decoration: none; }
 .attention-list a:hover { background: #f3f7fd; }
 .alert-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .alert-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1d2733; font-size: 14px; font-weight: 600; }
@@ -26,6 +29,7 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.04em; color
 .alert-reason { color: #c53e39; font-size: 13px; }
 .attention-total { margin: 12px 0 0; color: #637083; font-size: 13px; }
 .attention-empty, .load-empty { margin: 14px 0 0; color: #218250; font-size: 15px; font-weight: 600; }
+.attention-empty { flex: 1; display: grid; place-content: center; }
 .load-empty { color: #637083; font-weight: 400; font-size: 14px; }
 
 .bar-row { display: grid; grid-template-columns: minmax(110px, 38%) 1fr 28px; align-items: center; gap: 12px; padding: 7px 0; }
