@@ -429,8 +429,8 @@ Tarjeta con:
   - Buscador (icono `search`, placeholder "Buscar por título o ID..."): coincide con `title` o `id`, sin distinguir mayúsculas.
   - Select **Estado** (solo supervisor): "Todos los estados" + 5 estados.
   - Select **Prioridad**: "Todas las prioridades" + Alta/Media/Baja.
-  - Botón icono `refresh-cw` "Limpiar filtros": resetea los tres.
-- **Columnas:** Incidente | Estado | Clasificación | Prioridad | Área responsable | Técnico asignado | Creación | (chevron).
+  - Botón `rotate-ccw` con texto "Limpiar filtros": resetea los tres.
+- **Columnas:** Incidente | Estado | Clasificación | Prioridad | Área responsable | Técnico asignado | Creación | Acciones (botón `eye` "Ver detalle").
   - *Incidente*: icono en cuadro 28 px (`clipboard-list`, o `alert-circle` ámbar si `pendingClassification`) + título (truncado a 300 px, 12 px semibold) + id en monoespaciada 10 px.
   - *Estado*: `StatusBadge`.
   - *Clasificación*: badge ámbar "Pendiente" si pendiente; si no, `type` (texto).
@@ -1032,7 +1032,7 @@ Se definen **una sola vez** aquí; las fichas los referencian por ID (`R01`…`R
   - Buscador: filtra por `title` o `id`, sin distinguir mayúsculas.
   - Select **Estado** (solo supervisor): "Todos los estados" + Registrado, Asignado, En progreso, Resuelto, Cerrado sin solución.
   - Select **Prioridad**: "Todas las prioridades" + Alta, Media, Baja. Los incidentes **sin prioridad** quedan excluidos al filtrar por una prioridad concreta.
-  - Botón icono `refresh-cw` (aria-label "Limpiar filtros") → restablece búsqueda, estado y prioridad.
+  - Botón `rotate-ccw` con texto "Limpiar filtros" → restablece búsqueda, estado y prioridad.
 - **Reglas de negocio:** el supervisor ve **todos** los incidentes. Ordenar por fecha de creación descendente (el mockup ya los trae en ese orden). Localizar pendientes de clasificación mediante el badge "Pendiente".
 - **Columnas de la tabla (8)**
   | Columna | Contenido |
@@ -1044,7 +1044,7 @@ Se definen **una sola vez** aquí; las fichas los referencian por ID (`R01`…`R
   | Área responsable | `area` o "Sin asignar" |
   | Técnico asignado | Nombre completo o "—" |
   | Creación | Solo la fecha (`dd/MM/yyyy`) |
-  | (sin título) | Chevron `chevron-right` |
+  | Acciones | Botón `eye` "Ver detalle" |
 - **Textos exactos:** eyebrow "Centro de operaciones"; H1 "Incidentes"; subtítulo "Supervisa y gestiona las incidencias de soporte de TI."; título de tarjeta "Todos los incidentes" + contador (pill gris con nº de incidentes visibles); subtítulo de tarjeta "Consulta y gestiona el catálogo global de incidencias."; placeholder "Buscar por título o ID..."; botón "Nuevo incidente".
 - **Estados especiales:** vacío (`R11`): icono `search` + "No hay incidentes que coincidan con los filtros."
 - **Responsive:** ≤1100 px KPIs a 2 columnas y paddings menores; ≤760 px cabecera en columna con botón a ancho completo, buscador 100 %, selects `flex:1`; la tabla mantiene ancho mínimo 1000 px con scroll horizontal; ≤430 px KPIs a 1 columna.
@@ -1268,7 +1268,7 @@ Se definen **una sola vez** aquí; las fichas los referencian por ID (`R01`…`R
   | En progreso | nº con estado En progreso | Trabajo activo | activity | amber |
   | Resueltos este mes | 12 (fijo en el mockup; calcular) | Buen ritmo | shield-check | green |
   Con 3 tarjetas el grid de 4 columnas deja un hueco a la derecha (comportamiento del mockup).
-- **Interacciones:** clic en fila → `/incidentes/:id` (T2). Buscador y prioridad como en S1. Limpiar filtros (icono `refresh-cw`).
+- **Interacciones:** clic en fila → `/incidentes/:id` (T2). Buscador y prioridad como en S1. Limpiar filtros (botón con texto e icono `rotate-ccw`).
 - **Reglas de negocio:** **solo** incidentes asignados a él (de su área). No hay botón "Nuevo incidente" ni filtro por estado.
 - **Textos exactos:** eyebrow "Mi espacio de trabajo"; H1 "Mis asignados"; subtítulo "Incidentes asignados a {fullName}."; tarjeta "Mis incidentes asignados" + contador; subtítulo "Solo puedes ver incidentes donde eres el técnico responsable."; vacío "No hay incidentes que coincidan con los filtros."
 - **Estados especiales:** Pedro Sánchez → KPIs `00`, tabla vacía con `R11`. Un incidente reasignado a otro técnico desaparece del listado.

@@ -23,6 +23,10 @@
 .icon-btn { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #dfe5ee; border-radius: 8px; background: #fff; color: #425166; }
 .icon-btn:hover { background: #f3f7fd; }
 .icon-btn svg { width: 15px; height: 15px; }
+.clear-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid #dfe5ee; border-radius: 8px; background: #fff; color: #425166; font-family: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.clear-btn:hover { border-color: #b9d2f5; background: #f3f7fd; color: #1256b5; }
+.clear-btn:focus-visible { outline: 2px solid #7baaf0; outline-offset: 0; }
+.clear-btn svg { width: 15px; height: 15px; }
 
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 22px 0; }
@@ -37,14 +41,18 @@ table { width: 100%; min-width: 1000px; border-collapse: separate; border-spacin
 .col-type, .col-area, .col-technician { width: 13%; }
 .col-priority { width: 10%; }
 .col-date { width: 112px; }
-.col-chevron { width: 56px; }
+.col-actions { width: 104px; }
 th { position: sticky; top: 0; z-index: 1; padding: 12px 10px; border-bottom: 1px solid #e0e6ef; background: #f7f9fc; color: #5a6675; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-align: left; text-transform: uppercase; }
 td { height: 40px; padding: 12px 10px; overflow: hidden; border-bottom: 1px solid #edf0f5; color: #1d2733; font-size: 14px; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; }
 th:first-child, td:first-child { padding-left: 22px; }
 tbody tr { cursor: pointer; }
 tbody tr:hover, tbody tr:focus-visible { background: #f8fbff; outline: none; }
-.chevron-col { padding-right: 22px; text-align: right; }
-.chevron-col svg { width: 16px; height: 16px; color: #637083; vertical-align: middle; }
+th.actions-col, td.actions-col { padding-right: 22px; text-align: center; }
+/* El botón no debe aumentar el alto de la fila. */
+.view-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; margin: -6px 0; border: 1px solid #dfe5ee; border-radius: 8px; background: #fff; color: #425166; vertical-align: middle; cursor: pointer; transition: background-color .15s, border-color .15s, color .15s; }
+.view-btn:hover { border-color: #b9d2f5; background: #f3f7fd; color: #1256b5; }
+.view-btn:focus-visible { outline: 2px solid #7baaf0; outline-offset: 0; }
+.view-btn svg { width: 16px; height: 16px; }
 .muted { color: #5a6675; }
 
 .incident-cell { display: flex; align-items: center; gap: 10px; }

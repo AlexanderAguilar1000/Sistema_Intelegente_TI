@@ -40,13 +40,12 @@
         </select>
       </label>
 
-      <button type="button" class="icon-btn" aria-label="Limpiar filtros" title="Limpiar filtros" (click)="clearFilters()">
+      <button type="button" class="clear-btn" aria-label="Limpiar filtros" (click)="clearFilters()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-          <path d="M21 3v5h-5" />
-          <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-          <path d="M8 16H3v5" />
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
         </svg>
+        Limpiar filtros
       </button>
     </div>
   </div>
@@ -77,7 +76,7 @@
           <col class="col-area" />
           <col class="col-technician" />
           <col class="col-date" />
-          <col class="col-chevron" />
+          <col class="col-actions" />
         </colgroup>
         <thead>
           <tr>
@@ -88,7 +87,7 @@
             <th>Área responsable</th>
             <th>Técnico asignado</th>
             <th>Creación</th>
-            <th class="chevron-col"></th>
+            <th class="actions-col">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -126,10 +125,15 @@
               <td [title]="incident.area ?? ''">{{ incident.area ?? 'Sin asignar' }}</td>
               <td [title]="incident.assignedToName ?? ''">{{ incident.assignedToName ?? '—' }}</td>
               <td class="muted">{{ incident.createdAt | date: 'dd/MM/yyyy' }}</td>
-              <td class="chevron-col">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
+              <td class="actions-col">
+                <!-- stopPropagation: el clic y las teclas del botón no deben repetirse en la fila. -->
+                <button type="button" class="view-btn" [attr.aria-label]="'Ver detalle de ' + incident.code" title="Ver detalle"
+                  (click)="$event.stopPropagation(); open.emit(incident)" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
               </td>
             </tr>
           }

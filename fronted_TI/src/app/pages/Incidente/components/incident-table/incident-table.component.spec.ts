@@ -161,6 +161,17 @@ describe('IncidentTableComponent (paginación y filtros)', () => {
     expect(searchBox().value).toBe('');
   }));
 
+  it('el ojo de la columna Acciones abre el detalle una sola vez', () => {
+    render([incident], 0, 1, 1);
+    const opened: Incident[] = [];
+    fixture.componentInstance.open.subscribe((value) => opened.push(value));
+
+    button('Ver detalle de INC-2026-0007').click();
+
+    expect(element.querySelector('th.actions-col')?.textContent?.trim()).toBe('Acciones');
+    expect(opened).toEqual([incident]);
+  });
+
   it('desde una página que ya no existe vuelve a la última', () => {
     render([], 7, 3, 41);
 
