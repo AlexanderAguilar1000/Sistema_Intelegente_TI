@@ -132,7 +132,22 @@ public final class IncidentSpecifications {
     public static Specification<Incident> open() {
         List<IncidentStatus> openStatuses =
                 Arrays.stream(IncidentStatus.values()).filter(status -> !status.isFinal()).toList();
-        return (root, query, builder) -> root.get("status").in(openStatuses);
+        //devuelve root la tabla identificada , la consulta , las comparaciones like, etc 
+        return (root, query, builder) -> root.get("status").in(openStatuses);//función lambda filtra la tabla con incidentes que no esten resueltos ni cerrados
+    }                                                                        //consulta a la base de datos y filtra los incidentes que tienen ese estado 
+
+    /**
+     * Incidentes finalizados: Resueltos y Cerrados sin solución, lo contrario de {@link #open()}
+     * (RF-8).
+     *
+     * <p>SQL: {@code status IN ('RESOLVED', 'CLOSED_WITHOUT_SOLUTION')}
+     *
+     * @return la condición
+     */
+    public static Specification<Incident> finished() {
+        List<IncidentStatus> finalStatuses =
+                Arrays.stream(IncidentStatus.values()).filter(IncidentStatus::isFinal).toList();
+        return (root, query, builder) -> root.get("status").in(finalStatuses);
     }
 
     /**

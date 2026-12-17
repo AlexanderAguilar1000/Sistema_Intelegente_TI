@@ -12,6 +12,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentSummaryResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentAnalysisResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.service.IncidentAnalysisService;
@@ -69,11 +70,12 @@ public class IncidentController {
             @RequestParam(defaultValue = "false") boolean unindexed,
             @RequestParam(defaultValue = "false") boolean open,
             @RequestParam(name = "q", required = false) String query,
+            @RequestParam(required = false) IncidentView view,//le envio el filtro ACTIVO , FINALIZADO o TODOS
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         IncidentListFilter filter =
                 new IncidentListFilter(
-                        priority, status, classification, unassigned, unindexed, open, query);
+                        priority, status, classification, unassigned, unindexed, open, query, view);
         return incidentService.listIncidents(activeUser, filter, page, size);
     }
 

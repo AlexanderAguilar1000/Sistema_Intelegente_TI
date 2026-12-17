@@ -19,7 +19,7 @@ Solo presentación: ningún cálculo de estado ni regla de negocio; habilita o d
 - `core/` — interceptor que añade el usuario activo a cada petición, manejo de errores, guardas de ruta según el rol del usuario activo (RF-1), servicio de configuración.
 - `user-switcher/` — selector del usuario activo a partir de la lista que devuelve el backend (RF-1).
 - `technicians/` — alta de técnico con selector de área (RF-2).
-- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (prioridad, estado, pendientes, sin asignar, sin indexar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
+- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (vista, prioridad, estado, pendientes, sin asignar, sin indexar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Pestañas Activos (por defecto), Finalizados y Todos (decisión D20). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
 - `incidents/detail/` — detalle, acciones de iniciar, analizar, resolver y cerrar sin solución (RF-9, RF-10, RF-11, RF-12, RF-14).
 - `incidents/create/` — formulario de registro con aviso de no escribir contraseñas (RF-3, RNF-4).
 - `incidents/classification/` — corrección manual y reintento de clasificación (RF-4, RF-6).
@@ -98,7 +98,7 @@ Restricciones que hacen cumplir la spec en la propia base de datos:
 | `GET /api/technicians?area=` | RF-7 |
 | `GET /api/catalogs` | RF-5 |
 | `POST /api/incidents` | RF-3, RF-4 |
-| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&unindexed=&open=&q=` (paginado) | RF-8 |
+| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&unindexed=&open=&q=&view=` (paginado) | RF-8 |
 | `GET /api/incidents/kpis` (indicadores de volumen según el rol) | RF-15 |
 | `GET /api/incidents/summary` (resumen del Panel, solo supervisor) | RF-16 |
 | `GET /api/incidents/{id}` | RF-9 |
@@ -115,13 +115,19 @@ Toda petición que actúe sobre incidentes lleva la cabecera `X-User-Id` con el 
 
 Errores homogéneos: `{ "errorCode": "...", "message": "<en español>" }`. 400 si falta o no existe el usuario activo, 403 cuando el rol no permite la acción o el incidente no es del técnico (RF-1, RF-9, RF-16), 409 para transición inválida o conflicto de versión (RF-7, RF-10, RF-12), 422 para validación (RF-3, RF-12, RF-14) y para parámetros de listado inválidos, como `size` fuera de 1…100 o una página negativa (RF-8).
 
-**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden es fijo: `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable. `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `unindexed=true` los Resueltos sin indexar, `open=true` los que no están Resueltos ni Cerrados (la misma regla de "abierto" que usan los indicadores) y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
+**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden por defecto es `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable; la única excepción es la del técnico en la vista Activos (ver más abajo). `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `unindexed=true` los Resueltos sin indexar, `open=true` los que no están Resueltos ni Cerrados (la misma regla de "abierto" que usan los indicadores) y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
 ```json
 { "incidents": [ { "id": 42, "code": "INC-0042", "...": "..." } ],
   "empty": false, "message": null,
   "page": 0, "size": 20, "totalElements": 57, "totalPages": 3 }
 ```
 Una página fuera de rango devuelve `incidents: []`, `empty: true` y los totales reales. No se expone el `Page` de Spring tal cual: el DTO es propio para no atar el contrato al framework.
+
+**Vistas del listado — RF-8.** `view` admite `ACTIVE` (Registrado, Asignado, En progreso), `FINISHED` (Resuelto, Cerrado sin solución) y `ALL`. Si falta, la API no filtra por vista (equivale a `ALL`), y un valor distinto devuelve 422. Se combina con los demás filtros antes de paginar; una combinación contradictoria (`view=ACTIVE&status=RESOLVED`) devuelve una lista vacía. `open=true` se conserva porque lo usa el indicador "Alta prioridad" del Panel.
+
+La interfaz pide `view=ACTIVE` cuando no se indica otra. Si la URL trae filtros sin `view`, elige la vista que contiene sus resultados: `FINISHED` para `unindexed=true` o `status` `RESOLVED` o `CLOSED_WITHOUT_SOLUTION`, y `ACTIVE` en el resto. Así los enlaces del Panel abren la pestaña correcta. En la URL de la pantalla se omite `view` cuando coincide con la que se deduciría, pero a la API se envía siempre.
+
+**Orden del técnico — RF-8.** Cuando el usuario activo es técnico y `view=ACTIVE`, el orden es prioridad (`HIGH`, `MEDIUM`, `LOW`, y al final sin prioridad), después `created_at` ascendente y después `id` ascendente. La prioridad se guarda como texto, así que el orden se expresa de forma explícita (`CASE`) y no alfabética.
 
 **Indicadores de volumen — RF-15.** `GET /api/incidents/kpis` responde según el rol del usuario activo:
 ```json
@@ -226,6 +232,8 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 | D17 | **Paginación por desplazamiento** (`page`/`size`) con `Pageable` y filtros combinables con `Specification`, ambos de Spring Data JPA, y todos los filtros aplicados en el servidor (RF-8) | Ya está en el stack (principio 1), es lo que entiende el paginador de la interfaz y con el volumen del MVP no hay problemas de rendimiento. Filtrar en el servidor es obligatorio: filtrar en el navegador solo buscaría dentro de la página visible | Paginación por cursor: más robusta ante altas concurrentes, pero innecesaria para este volumen. Mantener el filtro por estado y la búsqueda en el navegador: daría resultados incompletos |
 | D18 | Barras del Panel hechas **solo con CSS**, sin librería de gráficos (RF-16) | AGENTS.md exige confirmar cualquier dependencia nueva; dos distribuciones simples no la justifican | Chart.js, ngx-charts u otra librería: dependencia nueva para dos gráficos de barras |
 | D19 | **Umbrales de espera en configuración** (`@ConfigurationProperties`) y reloj inyectado (`Clock`) (RF-16) | Se ajustan sin recompilar y los tests fijan la hora para comprobar "N horas" de forma determinista | Constantes en el código: cambiar un umbral exigiría desplegar. Columna o tabla de SLA: cambio de esquema para tres números |
+| D20 | **Vistas del listado como parámetro `view`** resuelto en el backend, con `ACTIVE` por defecto solo en la interfaz (RF-8) | Los estados que forman cada vista se deciden en un único sitio, la paginación y los totales salen bien y la API sigue siendo compatible con quien no envía `view` | Filtrar en Angular: solo afectaría a la página visible. Permitir varios valores en `status`: deja en la interfaz la regla de qué es "finalizado" |
+| D21 | **Orden del técnico** por prioridad y antigüedad calculado en la consulta, solo en la vista Activos (RF-8) | Lo urgente y antiguo queda primero sin cambiar el esquema ni el listado del supervisor | Ordenar en Angular: solo ordenaría la página visible. Columna numérica de prioridad: exigiría una migración |
 
 ## 6. Estrategia de test
 
@@ -235,7 +243,7 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 3. Web con MockMvc, sobre el usuario activo de la cabecera: petición sin `X-User-Id` ⇒ 400 (RF-1); matriz de rol y endpoint (RF-1); técnico que abre un incidente ajeno ⇒ 403 (RF-9); supervisor que intenta analizar ⇒ 403 (RF-11); asignación a técnico de otra área ⇒ 409 con motivo (RF-7).
 4. Persistencia contra PostgreSQL real: migraciones aplicadas, restricciones que rechazan estados imposibles (RF-4, RF-7, RF-12, RF-14), filtros del listado por rol y prioridad y exclusión de pendientes (RF-8), conflicto de versión en asignación concurrente (casos límite).
 5. Contrato del cliente de IA contra un servidor HTTP simulado: 200, 422, 503 y plazo agotado para los tres endpoints de la sección 3.2.
-6. Listado paginado contra PostgreSQL real (RF-8): tamaño por defecto y máximo, orden estable, totales correctos, página fuera de rango vacía, `size` inválido ⇒ 422, cada filtro y su combinación, y el técnico que pagina solo sus incidentes.
+6. Listado paginado contra PostgreSQL real (RF-8): tamaño por defecto y máximo, orden estable, totales correctos, página fuera de rango vacía, `size` inválido ⇒ 422, cada filtro y su combinación, y el técnico que pagina solo sus incidentes. Además: cada valor de `view` y su combinación con otros filtros, `view` inválido ⇒ 422, y el orden del técnico en Activos (prioridad y antigüedad, también entre páginas) sin alterar el del supervisor ni el de las otras vistas.
 7. Indicadores y Panel con `Clock` fijo (RF-15, RF-16): cada conteo con incidentes sembrados, "Resueltos este mes" por fecha de resolución (incluido el creado el mes anterior), indicadores del técnico limitados a los suyos, umbrales por prioridad (justo por debajo y por encima), orden y límite de 5 de "Requiere atención" con su total, técnico con carga 0, pendientes fuera de la distribución por prioridad y técnico que pide el resumen ⇒ 403.
 
 **Servicio de IA — `pytest`**
@@ -246,7 +254,7 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 5. API con el cliente de pruebas de FastAPI: forma exacta de las respuestas y de los errores de los tres endpoints; `/embeddings` aplicado dos veces deja una sola fila (RF-13).
 
 **Frontend Angular — pruebas unitarias del propio framework**
-Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16).
+Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16). Sobre las vistas (RF-8): Activos por defecto, cambio de pestaña (vuelve a la primera página y quita un estado ajeno), opciones de estado de cada pestaña, "Limpiar filtros" vuelve a Activos y "Sin indexar" abre Finalizados.
 
 **Manual, en la demostración (criterios de la sección 8 de la spec)**
 Flujo completo de punta a punta y los tres caminos de error de la IA. Además, un guion aparte, ejecutado a mano y nunca en la suite, que llama a Groq de verdad para comprobar que sigue respondiendo en el formato esperado (RNF-9).
@@ -274,7 +282,7 @@ Regla de cierre: ninguna tarea se da por terminada con `./mvnw test` o `pytest` 
 | RF-16 Panel del supervisor | `IncidentSummaryService`, `WaitThresholds`, `users`, `dashboard/` | `GET /api/incidents/summary` | Backend 3, 7; Angular |
 
 ## 8. Orden de implementación sugerido
-1. Migraciones y modelo de datos (RF-2, RF-3, RF-13) · 2. Usuarios, selector de usuario activo y reglas de rol (RF-1) · 3. Alta de técnicos y catálogos (RF-2, RF-5) · 4. Registro con IA simulada y máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14) · 5. Servicio Python de clasificación (RF-4) · 6. Indexación y recuperación (RF-13, RF-11) · 7. Frontend Angular (RF-8, RF-9 y el resto de pantallas) · 8. Enmiendas: paginación y filtros en el servidor (RF-8), indicadores en el backend (RF-15) y Panel del supervisor (RF-16), primero el backend y después la interfaz · 9. Demostración de punta a punta.
+1. Migraciones y modelo de datos (RF-2, RF-3, RF-13) · 2. Usuarios, selector de usuario activo y reglas de rol (RF-1) · 3. Alta de técnicos y catálogos (RF-2, RF-5) · 4. Registro con IA simulada y máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14) · 5. Servicio Python de clasificación (RF-4) · 6. Indexación y recuperación (RF-13, RF-11) · 7. Frontend Angular (RF-8, RF-9 y el resto de pantallas) · 8. Enmiendas: paginación y filtros en el servidor (RF-8), indicadores en el backend (RF-15) y Panel del supervisor (RF-16), primero el backend y después la interfaz · 9. Enmienda de vistas del listado y orden del técnico (RF-8), primero el backend · 10. Demostración de punta a punta.
 
 ## 9. Riesgos y pendientes
 - **Deuda consciente:** sin autenticación, cualquiera que llegue a la API puede actuar como otro usuario cambiando la cabecera `X-User-Id`. Es aceptable para un MVP local de demostración, pero añadir autenticación real es el primer paso antes de exponer el sistema a usuarios reales.

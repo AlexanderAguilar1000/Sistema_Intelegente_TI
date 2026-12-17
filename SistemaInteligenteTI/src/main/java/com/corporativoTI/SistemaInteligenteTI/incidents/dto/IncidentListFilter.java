@@ -11,6 +11,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
  * @param unindexed solo los resueltos que quedaron fuera del histórico
  * @param open solo los incidentes abiertos, es decir, ni Resueltos ni Cerrados
  * @param query texto a buscar en el título o el código
+ * @param view vista del listado; nula equivale a {@link IncidentView#ALL}
  */
 public record IncidentListFilter(
         Priority priority,
@@ -19,4 +20,5 @@ public record IncidentListFilter(
         boolean unassigned,
         boolean unindexed,
         boolean open,
-        String query) {}
+        String query,
+        IncidentView view) {}

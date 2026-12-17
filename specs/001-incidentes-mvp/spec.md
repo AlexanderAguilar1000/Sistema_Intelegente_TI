@@ -78,15 +78,26 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Si un técnico que ha dejado de ser el responsable intenta actuar sobre el incidente, entonces el sistema deberá rechazar la acción explicando que ya no está asignado a él.
 
 ### RF-8 Listado y filtrado
-- Cuando el supervisor abra el listado, el sistema deberá mostrar todos los incidentes con título, estado, tipo, prioridad, área, técnico asignado y fecha.
+- Cuando el supervisor abra el listado, el sistema deberá permitirle ver todos los incidentes, repartidos en las vistas de la enmienda de vistas, con título, estado, tipo, prioridad, área, técnico asignado y fecha.
 - Cuando el técnico abra el listado, el sistema deberá mostrar solo los incidentes que tiene asignados.
 - Cuando el usuario filtre por prioridad (Alta, Media o Baja), el sistema deberá mostrar solo los incidentes de esa prioridad dentro de los que puede ver.
 - Donde un incidente esté pendiente de clasificación, el sistema deberá mostrarlo sin tipo, prioridad ni área, y excluirlo de los filtros por prioridad.
 - El sistema deberá permitir al supervisor localizar los incidentes pendientes de clasificación, ya que son los únicos que no puede asignar.
 - Si no hay incidentes que mostrar, entonces el sistema deberá indicar que la lista está vacía.
-- *(Enmienda — paginación)* El sistema deberá devolver el listado **paginado**: 20 incidentes por página por defecto, como máximo 100, ordenados del más reciente al más antiguo por fecha de creación. Con cada página deberá indicar el número de página, su tamaño, el total de incidentes que cumplen los filtros y el total de páginas.
+- *(Enmienda — paginación)* El sistema deberá devolver el listado **paginado**: 20 incidentes por página por defecto, como máximo 100, ordenados del más reciente al más antiguo por fecha de creación (salvo lo que indica la enmienda de orden del técnico). Con cada página deberá indicar el número de página, su tamaño, el total de incidentes que cumplen los filtros y el total de páginas.
 - Si se pide una página fuera de rango, entonces el sistema deberá devolver una página vacía con los totales reales; si el tamaño pedido no es válido (menor que 1 o mayor que 100), deberá rechazar la petición indicando el motivo.
 - *(Enmienda — filtros en el servidor)* Todos los filtros deberán aplicarse en el sistema antes de paginar, nunca sobre la página ya recibida: prioridad, estado, pendientes de clasificación, **sin asignar** (Registrado y ya clasificado), **sin indexar** (Resuelto y no indexado), **abiertos** (ni Resueltos ni Cerrados, de modo que el indicador "Alta prioridad" del Panel y el listado que abre cuenten lo mismo) y búsqueda por texto en el título o el código. Los filtros se combinan entre sí y siempre dentro de los incidentes que el usuario puede ver.
+- *(Enmienda — vistas del listado)* El listado deberá ofrecer al supervisor y al técnico tres vistas en forma de pestañas:
+  - **Activos**: Registrado, Asignado y En progreso.
+  - **Finalizados**: Resuelto y Cerrado sin solución.
+  - **Todos**: los cinco estados.
+- Cuando el usuario abra el listado sin indicar una vista ni un filtro que la determine, el sistema deberá mostrar **Activos**. Ningún incidente deberá ocultarse por antigüedad.
+- La vista deberá aplicarse en el sistema antes de paginar, combinada con los demás filtros y con la búsqueda; los totales y las páginas deberán corresponder a la vista elegida.
+- Cuando el usuario cambie de vista, el sistema deberá volver a la primera página, conservar la búsqueda y el filtro de prioridad, y quitar el filtro por estado si no pertenece a la nueva vista.
+- Donde se ofrezca el filtro por estado, deberá mostrar únicamente los estados de la vista elegida.
+- Cuando el usuario limpie los filtros, el sistema deberá volver a **Activos**.
+- Cuando se abra el listado con un filtro ya aplicado, el sistema deberá mostrar la vista que contiene sus resultados: **Finalizados** para sin indexar o para un estado Resuelto o Cerrado sin solución, y **Activos** para sin asignar, abiertos, pendientes de clasificación o un estado activo.
+- *(Enmienda — orden del técnico)* Mientras el técnico vea la vista **Activos**, el sistema deberá ordenar sus incidentes por prioridad (Alta, Media, Baja) y, a igual prioridad, del más antiguo al más reciente por fecha de creación. El orden deberá aplicarse antes de paginar. En las vistas Finalizados y Todos, y en el listado del supervisor, se mantiene del más reciente al más antiguo.
 
 ### RF-9 Detalle del incidente
 - Cuando el técnico abra un incidente asignado a él, el sistema deberá mostrar título, descripción, clasificación, estado, fechas, la última recomendación mostrada mientras la pantalla siga abierta si la hubo, y la solución o el motivo de cierre si existen.
@@ -139,7 +150,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 ### RF-16 Panel del supervisor *(enmienda)*
 - Cuando el supervisor entre en la aplicación, el sistema deberá mostrarle el **Panel** como pantalla de entrada; la pantalla de Incidentes sigue siendo la de trabajo (tabla, filtros y alta).
 - Si un técnico intenta acceder al Panel o a sus datos, entonces el sistema deberá denegarlo.
-- El Panel deberá mostrar cuatro **indicadores de acción**, cada uno con acceso al listado de Incidentes con el filtro correspondiente ya aplicado (RF-8):
+- El Panel deberá mostrar cuatro **indicadores de acción**, cada uno con acceso al listado de Incidentes con el filtro correspondiente ya aplicado y en la vista que le corresponde (RF-8), de modo que el listado muestre los mismos incidentes que cuenta el indicador:
   - **Sin asignar**: Registrados y ya clasificados.
   - **Alta prioridad**: abiertos de prioridad Alta.
   - **Pendientes de clasificación**.
@@ -185,6 +196,9 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Se pide la página 50 de un listado con 3 páginas → página vacía con los totales reales, no un error.
 - Un incidente creado el mes pasado y resuelto este mes → cuenta en "Resueltos este mes".
 - Un técnico sin incidentes activos → aparece en la carga por técnico con 0.
+- Un incidente activo creado hace meses → sigue en Activos.
+- Un incidente pasa a Resuelto o Cerrado sin solución → deja Activos y aparece en Finalizados.
+- Se busca en Activos el código de un incidente resuelto → la lista sale vacía; se encuentra en Finalizados o en Todos.
 - Un incidente pendiente de clasificación no tiene prioridad → en "Requiere atención" va detrás de los clasificados y no cuenta en la distribución por prioridad.
 - Se reasigna un incidente → el tiempo "sin iniciar" se cuenta desde la nueva asignación.
 
@@ -218,7 +232,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 ## 9. Dudas abiertas (menores, no bloqueantes)
 - ~~Orden por defecto y paginación del listado, y filtros adicionales por estado~~ → resuelto por la enmienda de RF-8. Siguen abiertos los filtros por tipo o área.
 - [NECESITA ACLARACIÓN] Qué fechas se muestran en el detalle (creación, asignación, inicio, cierre).
-- [NECESITA ACLARACIÓN] Si el técnico sigue viendo en su listado los incidentes que ya cerró.
+- ~~Si el técnico sigue viendo en su listado los incidentes que ya cerró~~ → resuelto por la enmienda de vistas de RF-8: sí, en Finalizados y en Todos.
 - [NECESITA ACLARACIÓN] Si las marcas "clasificado por IA" y "corregida manualmente" son visibles para el usuario o solo internas.
 - [NECESITA ACLARACIÓN] Si la traza de acciones (RNF-6) se muestra en la interfaz o solo se registra.
 - [NECESITA ACLARACIÓN] Longitud máxima de título, descripción y solución.

@@ -21,6 +21,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailRespon
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.ClassificationNotPendingException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.IncidentClosedException;
@@ -233,6 +234,12 @@ public class IncidentService {
         }
         if (filter.open()) {
             conditions.add(IncidentSpecifications.open());
+        }
+        if (filter.view() == IncidentView.ACTIVE) {
+            conditions.add(IncidentSpecifications.open());
+        }
+        if (filter.view() == IncidentView.FINISHED) {
+            conditions.add(IncidentSpecifications.finished());
         }
         if (filter.query() != null && !filter.query().isBlank()) {
             conditions.add(IncidentSpecifications.titleOrCodeContains(filter.query().strip()));
