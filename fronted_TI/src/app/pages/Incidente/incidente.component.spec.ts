@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '../Usuarios/services/auth.service';
 import { IncidenteComponent } from './incidente.component';
 import { IncidentListApiResponse } from './models/incident.model';
+import { toActionCards } from '../Panel/utils/summary.util';
 
 /** RF-8: la URL guarda los filtros y cada cambio pide su página al backend. */
 describe('IncidenteComponent (filtros en la URL)', () => {
@@ -202,5 +203,37 @@ describe('IncidenteComponent (filtros en la URL)', () => {
 
     expect(harness.routeNativeElement!.querySelectorAll('[role="tab"]').length).toBe(3);
     expect(tab('Activos').getAttribute('aria-selected')).toBe('true');
+  });
+
+  /** RF-8, RF-16: cada tarjeta del Panel abre la pestaña que contiene lo que cuenta. */
+  describe('enlaces del Panel', () => {
+    const counts = { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, unindexed: 3 };
+    const cases: [string, string, string, Record<string, string>][] = [
+      ['Sin asignar', 'Activos', 'ACTIVE', { unassigned: 'true' }],
+      ['Alta prioridad', 'Activos', 'ACTIVE', { priority: 'HIGH', open: 'true' }],
+      ['Pendientes de clasificación', 'Activos', 'ACTIVE', { classification: 'PENDING' }],
+      ['Sin indexar', 'Finalizados', 'FINISHED', { unindexed: 'true' }],
+    ];
+
+    cases.forEach(([label, tabLabel, view, expected], i) => {
+      it(`"${label}" abre ${tabLabel} con su filtro y muestra tantos incidentes como cuenta`, async () => {
+        const card = toActionCards(counts)[i];
+        expect(card.label).toBe(label);
+        const total = Object.values(counts)[i];
+
+        await open(TestBed.inject(Router).serializeUrl(TestBed.inject(Router).createUrlTree(['/incidentes'], { queryParams: card.queryParams })));
+
+        const request = listRequests()[0];
+        expect(request.request.params.get('view')).toBe(view);
+        for (const [key, value] of Object.entries(expected)) {
+          expect(request.request.params.get(key)).toBe(value);
+        }
+        request.flush({ ...empty, empty: false, message: null, totalElements: total, totalPages: 1 });
+        harness.detectChanges();
+
+        expect(tab(tabLabel).getAttribute('aria-selected')).toBe('true');
+        expect(harness.routeNativeElement!.querySelector('.count')?.textContent?.trim()).toBe(String(total));
+      });
+    });
   });
 });

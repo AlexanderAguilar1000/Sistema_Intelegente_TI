@@ -200,7 +200,7 @@ Decisiones D20 y D21 del plan. Las tareas de backend van primero.
 - [x] **T-59 · Pestañas Activos, Finalizados y Todos** — RF-8
   **Hecho cuando:** "Incidentes" y "Mis asignados" muestran las tres pestañas con Activos seleccionada al entrar; cambiar de pestaña vuelve a la primera página, conserva búsqueda y prioridad y quita un estado que no pertenezca a la nueva; el filtro "Estado", donde existe, solo ofrece los de la pestaña; "Limpiar filtros" vuelve a Activos; la vista se refleja en la URL; el título de la tabla ya no dice "Todos los incidentes"; `npm test` en verde.
 
-- [ ] **T-60 · Abrir desde el Panel la pestaña correcta** — RF-8, RF-16
+- [x] **T-60 · Abrir desde el Panel la pestaña correcta** — RF-8, RF-16
   **Hecho cuando:** "Sin indexar" abre Finalizados y "Sin asignar", "Alta prioridad" y "Pendientes de clasificación" abren Activos, mostrando tantos incidentes como cuenta cada indicador; tests.
 
 ## Bloque 7 — Cierre

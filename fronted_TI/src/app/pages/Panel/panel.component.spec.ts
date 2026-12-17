@@ -122,6 +122,8 @@ describe('PanelComponent', () => {
       '/incidentes?classification=PENDING',
       '/incidentes?unindexed=true',
     ]);
+    // "Sin indexar" solo tiene resultados en Finalizados: el listado la deduce de este enlace.
+    expect(hrefs[3]).not.toContain('view=ACTIVE');
 
     host().querySelectorAll<HTMLAnchorElement>('.action-link')[1].click();
     await settle();
