@@ -31,7 +31,7 @@ describe('utilidades del Panel', () => {
         { ...DEFAULT_FILTERS, unassigned: true },
         { ...DEFAULT_FILTERS, priority: 'Alta', open: true },
         { ...DEFAULT_FILTERS, pendingClassification: true },
-        { ...DEFAULT_FILTERS, unindexed: true },
+        { ...DEFAULT_FILTERS, view: 'FINISHED', unindexed: true },
       ]);
     });
 

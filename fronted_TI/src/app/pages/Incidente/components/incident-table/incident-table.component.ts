@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, linkedSignal, output } from '@angular/core';
-import { Incident, IncidentStatus, Priority, PriorityFilter, StatusFilter } from '../../models/incident.model';
-import { PRIORITIES, STATUSES } from '../../utils/incident.util';
-import { DEFAULT_FILTERS, IncidentFilters } from '../../utils/incident-filters.util';
+import { Incident, IncidentStatus, IncidentView, Priority, PriorityFilter, StatusFilter } from '../../models/incident.model';
+import { PRIORITIES } from '../../utils/incident.util';
+import { DEFAULT_FILTERS, IncidentFilters, changeView, statusesOf } from '../../utils/incident-filters.util';
 import { PriorityBadgeComponent } from '../priority-badge/priority-badge.component';
 import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 
@@ -28,7 +28,7 @@ export class IncidentTableComponent {
   incidents = input.required<Incident[]>();
   loading = input(false);
   error = input<string | null>(null);
-  heading = input('Todos los incidentes');
+  heading = input('Incidentes');
   subheading = input('Consulta y gestiona el catálogo global de incidencias.');
   showStatusFilter = input(true);
   /** Página visible (empieza en 0) y totales que devuelve el backend. */
@@ -41,7 +41,13 @@ export class IncidentTableComponent {
   pageChange = output<number>();
   filtersChange = output<IncidentFilters>();
 
-  readonly statuses: IncidentStatus[] = STATUSES;
+  readonly views: { value: IncidentView; label: string }[] = [
+    { value: 'ACTIVE', label: 'Activos' },
+    { value: 'FINISHED', label: 'Finalizados' },
+    { value: 'ALL', label: 'Todos' },
+  ];
+  /** Solo los estados de la pestaña activa. */
+  statuses = computed<IncidentStatus[]>(() => statusesOf(this.filters().view));
   readonly priorities: Priority[] = PRIORITIES;
 
   /** Texto del buscador. Conserva lo escrito (espacios incluidos) si coincide con el filtro activo. */
@@ -73,6 +79,10 @@ export class IncidentTableComponent {
       const q = this.search().trim();
       if (q !== this.filters().q) this.change({ q });
     }, SEARCH_DELAY_MS);
+  }
+
+  onView(view: IncidentView): void {
+    this.filtersChange.emit(changeView(this.filters(), view));
   }
 
   onStatus(event: Event): void {

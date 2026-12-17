@@ -2,7 +2,7 @@ import { Params } from '@angular/router';
 import { IncidentKpi, Priority } from '../../Incidente/models/incident.model';
 import { PRIORITY_LABEL } from '../../Incidente/utils/incident-api.util';
 import { pad2 } from '../../Incidente/utils/incident.util';
-import { DEFAULT_FILTERS, IncidentFilters, filtersToParams } from '../../Incidente/utils/incident-filters.util';
+import { DEFAULT_FILTERS, IncidentFilters, deduceView, filtersToParams } from '../../Incidente/utils/incident-filters.util';
 import { ActionCountsApiResponse, AttentionItemApiResponse } from '../models/summary.model';
 
 /** Tarjeta de acción: un indicador y el filtro con el que abre el listado de Incidentes. */
@@ -23,6 +23,12 @@ const CARDS: CardDefinition[] = [
   { field: 'unindexed', label: 'Sin indexar', icon: 'shield-check', tone: 'green', filters: { unindexed: true } },
 ];
 
+/** Parámetros del enlace: la pestaña que contiene los resultados del filtro (Sin indexar → Finalizados). */
+function linkParams(filters: Partial<IncidentFilters>): Params {
+  const full = { ...DEFAULT_FILTERS, ...filters };
+  return filtersToParams({ ...full, view: deduceView(full) });
+}
+
 /** Tarjetas del Panel (RF-16). Sin datos muestra "—" en lugar de un cero que parecería real. */
 export function toActionCards(counts: ActionCountsApiResponse | null): ActionCard[] {
   return CARDS.map(({ field, label, icon, tone, filters }) => ({
@@ -31,7 +37,7 @@ export function toActionCards(counts: ActionCountsApiResponse | null): ActionCar
     tone,
     value: counts ? pad2(counts[field]) : '—',
     helper: counts ? 'Ver lista' : 'Sin datos',
-    queryParams: filtersToParams({ ...DEFAULT_FILTERS, ...filters }),
+    queryParams: linkParams(filters),
   }));
 }
 

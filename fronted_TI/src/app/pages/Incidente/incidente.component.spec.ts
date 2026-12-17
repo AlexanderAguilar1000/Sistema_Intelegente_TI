@@ -62,7 +62,7 @@ describe('IncidenteComponent (filtros en la URL)', () => {
   });
 
   it('al cambiar un filtro lo escribe en la URL y pide la primera página', async () => {
-    await open('/incidentes?page=1');
+    await open('/incidentes?page=1&view=ALL');
     listRequests();
     const select = harness.routeNativeElement!.querySelector<HTMLSelectElement>(
       'select[aria-label="Filtrar por estado"]',
@@ -72,7 +72,7 @@ describe('IncidenteComponent (filtros en la URL)', () => {
     select.dispatchEvent(new Event('change'));
     await settle();
 
-    expect(TestBed.inject(Router).url).toBe('/incidentes?status=RESOLVED');
+    expect(TestBed.inject(Router).url).toBe('/incidentes?status=RESOLVED&view=ALL');
     const requests = listRequests();
     expect(requests.length).toBe(1);
     expect(requests[0].request.params.get('status')).toBe('RESOLVED');
@@ -137,5 +137,70 @@ describe('IncidenteComponent (filtros en la URL)', () => {
     harness.detectChanges();
 
     expect(cardValues()).toEqual(['02', '03', '04']);
+  });
+
+  const tab = (label: string): HTMLButtonElement =>
+    Array.from(harness.routeNativeElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (t) => t.textContent?.trim() === label,
+    )!;
+
+  it('al entrar abre Activos y lo pide al backend aunque la URL no lo diga', async () => {
+    await open('/incidentes');
+
+    expect(listRequests()[0].request.params.get('view')).toBe('ACTIVE');
+    expect(tab('Activos').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('al cambiar de pestaña refleja la vista en la URL y vuelve a la primera página', async () => {
+    await open('/incidentes?page=1&q=correo&priority=HIGH');
+    listRequests();
+
+    tab('Finalizados').click();
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/incidentes?priority=HIGH&q=correo&view=FINISHED');
+    const request = listRequests()[0].request;
+    expect(request.params.get('view')).toBe('FINISHED');
+    expect(request.params.get('page')).toBe('0');
+    expect(request.params.get('q')).toBe('correo');
+    expect(request.params.get('priority')).toBe('HIGH');
+  });
+
+  it('cambiar a otra pestaña quita un estado ajeno a ella', async () => {
+    await open('/incidentes?status=IN_PROGRESS');
+    listRequests();
+
+    tab('Finalizados').click();
+    await settle();
+
+    const request = listRequests()[0].request;
+    expect(request.params.get('view')).toBe('FINISHED');
+    expect(request.params.has('status')).toBeFalse();
+  });
+
+  it('un enlace "sin indexar" abre Finalizados', async () => {
+    await open('/incidentes?unindexed=true');
+
+    expect(listRequests()[0].request.params.get('view')).toBe('FINISHED');
+    expect(tab('Finalizados').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('"Limpiar filtros" vuelve a Activos', async () => {
+    await open('/incidentes?view=ALL&priority=LOW');
+    listRequests();
+
+    harness.routeNativeElement!.querySelector<HTMLButtonElement>('button[aria-label="Limpiar filtros"]')!.click();
+    await settle();
+
+    expect(TestBed.inject(Router).url).toBe('/incidentes');
+    expect(listRequests()[0].request.params.get('view')).toBe('ACTIVE');
+  });
+
+  it('Mis asignados también muestra las tres pestañas', async () => {
+    TestBed.inject(AuthService).activeUser.set({ id: 2, fullName: 'Luis Tec', role: 'Técnico' });
+    await open('/mis-asignados');
+
+    expect(harness.routeNativeElement!.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(tab('Activos').getAttribute('aria-selected')).toBe('true');
   });
 });

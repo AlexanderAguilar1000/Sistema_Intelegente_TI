@@ -155,4 +155,6 @@ export interface IncidentKpi {
 }
 
 export type StatusFilter = 'all' | IncidentStatus;
+/** Pestañas del listado: en curso, terminados o todos (RF-8). Coincide con `view` del backend. */
+export type IncidentView = 'ACTIVE' | 'FINISHED' | 'ALL';
 export type PriorityFilter = 'all' | Priority;

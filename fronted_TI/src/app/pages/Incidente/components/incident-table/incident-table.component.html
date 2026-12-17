@@ -21,7 +21,7 @@
           </svg>
           <select aria-label="Filtrar por estado" (change)="onStatus($event)">
             <option value="all" [selected]="filters().status === 'all'">Todos los estados</option>
-            @for (s of statuses; track s) {
+            @for (s of statuses(); track s) {
               <option [value]="s" [selected]="filters().status === s">{{ s }}</option>
             }
           </select>
@@ -48,6 +48,13 @@
         Limpiar filtros
       </button>
     </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Vista del listado">
+    @for (v of views; track v.value) {
+      <button type="button" role="tab" class="tab" [class.active]="filters().view === v.value"
+        [attr.aria-selected]="filters().view === v.value" (click)="onView(v.value)">{{ v.label }}</button>
+    }
   </div>
 
   @if (chips().length) {

@@ -62,7 +62,7 @@ export class IncidentService {
     this.filters.set(filters);
 
     const params = new HttpParams({
-      fromObject: { ...filtersToParams(filters), page: filters.page, size: PAGE_SIZE },
+      fromObject: { ...filtersToParams(filters), view: filters.view, page: filters.page, size: PAGE_SIZE },
     });
 
     this.listRequest = this.http.get<IncidentListApiResponse>('/api/incidents', { params }).subscribe({

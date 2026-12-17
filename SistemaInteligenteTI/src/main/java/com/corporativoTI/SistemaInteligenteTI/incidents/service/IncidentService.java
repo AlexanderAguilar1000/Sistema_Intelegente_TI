@@ -181,7 +181,8 @@ public class IncidentService {
     /**
      * Devuelve una página de los incidentes visibles, del más reciente al más antiguo: todos para el
      * supervisor, solo los asignados al técnico. Los filtros se aplican antes de paginar. Una página
-     * fuera de rango llega vacía con los totales reales (RF-8).
+     * fuera de rango llega vacía con los totales reales (RF-8). Solo el técnico que mira la vista
+     * Activos recibe el orden por urgencia: prioridad y, a igual prioridad, el más antiguo primero.
      */
     @Transactional(readOnly = true)
     public IncidentListResponse listIncidents(
@@ -197,10 +198,19 @@ public class IncidentService {
         // rango, se consulta la primera página solo para conocer los totales.
         boolean unreachable = (long) page * size > Integer.MAX_VALUE;
         //que muestre ttodos los incidentes segun el filtro que ponga para que cree la consulta sql  y ejecute
+        // El técnico ve primero lo urgente y antiguo de sus activos; el resto, lo más reciente (RF-8).
+        boolean byUrgency = activeUser.getRole() == Role.TECHNICIAN && filter.view() == IncidentView.ACTIVE;
+        Specification<Incident> conditions = toConditions(activeUser, filter);
+        if (byUrgency) {
+            conditions = conditions.and(IncidentSpecifications.orderedByUrgency());
+        }
         Page<Incident> visible =
                 incidentRepository.findAll(
-                        toConditions(activeUser, filter),
-                        PageRequest.of(unreachable ? 0 : page, size, LIST_ORDER));
+                        conditions,
+                        PageRequest.of(
+                                unreachable ? 0 : page,
+                                size,
+                                byUrgency ? Sort.unsorted() : LIST_ORDER));
         //el map transforma cada incidente de la pagina en un IncidentResponse y to list lo pone en una lista
         List<IncidentResponse> incidents =
                 unreachable

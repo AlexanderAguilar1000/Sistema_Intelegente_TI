@@ -151,6 +151,36 @@ public final class IncidentSpecifications {
     }
 
     /**
+     * Orden por urgencia: prioridad (Alta, Media, Baja y, al final, sin prioridad), después el más
+     * antiguo primero y, a igual fecha, el de menor id para que la paginación sea estable (RF-8).
+     * No filtra nada: solo fija el {@code ORDER BY}, así que debe usarse con una página sin orden
+     * propio, que de lo contrario lo sustituiría. En la consulta de conteo Spring Data lo descarta.
+     *
+     * <p>La prioridad se guarda como texto, de ahí el {@code CASE}: ordenar por la columna sería
+     * alfabético (Alta, Baja, Media).
+     *
+     * <p>SQL: {@code ORDER BY CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'LOW' THEN 3
+     * ELSE 4 END, created_at ASC, id ASC}
+     *
+     * @return la condición, que no restringe ningún incidente
+     */
+    public static Specification<Incident> orderedByUrgency() {
+        return (root, query, builder) -> {
+            Expression<Integer> rank =
+                    builder.<Integer>selectCase()
+                            .when(builder.equal(root.get("priority"), Priority.HIGH), 1)
+                            .when(builder.equal(root.get("priority"), Priority.MEDIUM), 2)
+                            .when(builder.equal(root.get("priority"), Priority.LOW), 3)
+                            .otherwise(4);
+            query.orderBy(
+                    builder.asc(rank),
+                    builder.asc(root.get("createdAt")),
+                    builder.asc(root.get("id")));
+            return builder.conjunction();
+        };
+    }
+
+    /**
      * Incidentes creados en un instante o después. Se usa para contar los de los últimos 7 días
      * (RF-15).
      *

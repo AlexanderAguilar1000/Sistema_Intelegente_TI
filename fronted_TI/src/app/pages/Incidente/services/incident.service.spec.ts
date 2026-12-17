@@ -53,6 +53,7 @@ describe('IncidentService (listado paginado)', () => {
     const request = expectList('20');
     expect(request.request.params.get('page')).toBe('0');
     expect(request.request.params.has('priority')).toBeFalse();
+    expect(request.request.params.get('view')).toBe('ACTIVE');
     request.flush(pageOf());
 
     expect(service.incidents().map((i) => i.id)).toEqual([7]);

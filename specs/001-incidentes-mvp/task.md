@@ -194,10 +194,10 @@ Decisiones D20 y D21 del plan. Las tareas de backend van primero.
 - [x] **T-57 · Filtrar el listado por vista** — RF-8
   **Hecho cuando:** `GET /api/incidents?view=ACTIVE` devuelve solo Registrados, Asignados y En progreso, `view=FINISHED` solo Resueltos y Cerrados sin solución, y `view=ALL` o sin `view` todos; se combina con los demás filtros antes de paginar y dentro de lo que el usuario puede ver; un valor inválido devuelve 422; tests.
 
-- [ ] **T-58 · Ordenar los activos del técnico por urgencia** — RF-8
+- [x] **T-58 · Ordenar los activos del técnico por urgencia** — RF-8
   **Hecho cuando:** un técnico que pide `view=ACTIVE` recibe sus incidentes por prioridad (Alta, Media, Baja) y, a igual prioridad, del más antiguo al más reciente, de forma estable entre páginas; el supervisor y las demás vistas siguen del más reciente al más antiguo; tests.
 
-- [ ] **T-59 · Pestañas Activos, Finalizados y Todos** — RF-8
+- [x] **T-59 · Pestañas Activos, Finalizados y Todos** — RF-8
   **Hecho cuando:** "Incidentes" y "Mis asignados" muestran las tres pestañas con Activos seleccionada al entrar; cambiar de pestaña vuelve a la primera página, conserva búsqueda y prioridad y quita un estado que no pertenezca a la nueva; el filtro "Estado", donde existe, solo ofrece los de la pestaña; "Limpiar filtros" vuelve a Activos; la vista se refleja en la URL; el título de la tabla ya no dice "Todos los incidentes"; `npm test` en verde.
 
 - [ ] **T-60 · Abrir desde el Panel la pestaña correcta** — RF-8, RF-16
