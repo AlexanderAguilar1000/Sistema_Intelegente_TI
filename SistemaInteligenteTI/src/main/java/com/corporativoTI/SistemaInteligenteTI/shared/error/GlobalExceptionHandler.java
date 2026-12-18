@@ -14,6 +14,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionTooSho
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAreaMismatchException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.InvalidTransitionException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.InvalidAreaException;
+import com.corporativoTI.SistemaInteligenteTI.users.exception.InvalidFullNameException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.MissingActiveUserException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.MissingFieldException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.RoleNotAllowedException;
@@ -141,6 +142,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
     public ErrorResponse handleInvalidArea(InvalidAreaException ex) {
         return new ErrorResponse("INVALID_AREA", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidFullNameException.class)
+    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+    public ErrorResponse handleInvalidFullName(InvalidFullNameException ex) {
+        return new ErrorResponse("INVALID_FULL_NAME", ex.getMessage());
     }
 
     @ExceptionHandler(InvalidTransitionException.class)

@@ -3,6 +3,7 @@ package com.corporativoTI.SistemaInteligenteTI.users.service;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Area;
 import com.corporativoTI.SistemaInteligenteTI.users.dto.CreateTechnicianRequest;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.InvalidAreaException;
+import com.corporativoTI.SistemaInteligenteTI.users.exception.InvalidFullNameException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.MissingFieldException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.UsernameAlreadyExistsException;
 import com.corporativoTI.SistemaInteligenteTI.users.dto.UserResponse;
@@ -10,11 +11,15 @@ import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /** Casos de uso sobre técnicos: darlos de alta con su área (RF-2). */
 @Service
 public class TechnicianService {
+
+    private static final Pattern FULL_NAME_PATTERN =
+            Pattern.compile("\\p{L}+(?:[ '\\-]\\p{L}+)*");
 
     private final UserRepository userRepository;
     private final RoleGuard roleGuard;
@@ -27,7 +32,7 @@ public class TechnicianService {
     /** Solo un supervisor puede dar de alta técnicos (RF-1, RF-2). */
     public UserResponse createTechnician(User activeUser, CreateTechnicianRequest request) {
         roleGuard.requireSupervisor(activeUser);//verifica si es el supervisor el que esta modificando
-        String fullName = requireText(request.fullName(), "fullName");
+        String fullName = requireValidFullName(request.fullName());
         String username = requireText(request.username(), "username");
         String areaText = requireText(request.area(), "area");
 
@@ -79,7 +84,16 @@ public class TechnicianService {
         return value.trim();//devuelve el texto eliminando los espacios
     }
 
-    //devuelve el area 
+    /** Solo letras (con tildes y ñ), separadas por espacios, apóstrofes o guiones: sin números ni símbolos. */
+    private static String requireValidFullName(String value) {
+        String fullName = requireText(value, "fullName");
+        if (!FULL_NAME_PATTERN.matcher(fullName).matches()) {
+            throw new InvalidFullNameException();
+        }
+        return fullName;
+    }
+
+    //devuelve el area
     private static Area parseArea(String value) {
         try {
             return Area.valueOf(value);
