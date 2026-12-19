@@ -11,6 +11,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidCatalog
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidPageParameterException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidTechnicianException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionTooShortException;
+import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAlreadyAssignedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAreaMismatchException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.InvalidTransitionException;
 import com.corporativoTI.SistemaInteligenteTI.users.exception.InvalidAreaException;
@@ -98,6 +99,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleTechnicianAreaMismatch(TechnicianAreaMismatchException ex) {
         return new ErrorResponse("TECHNICIAN_AREA_MISMATCH", ex.getMessage());
+    }
+
+    @ExceptionHandler(TechnicianAlreadyAssignedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleTechnicianAlreadyAssigned(TechnicianAlreadyAssignedException ex) {
+        return new ErrorResponse("TECHNICIAN_ALREADY_ASSIGNED", ex.getMessage());
     }
 
     @ExceptionHandler(InvalidTechnicianException.class)

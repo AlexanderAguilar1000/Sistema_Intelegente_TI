@@ -203,6 +203,12 @@ Decisiones D20 y D21 del plan. Las tareas de backend van primero.
 - [x] **T-60 · Abrir desde el Panel la pestaña correcta** — RF-8, RF-16
   **Hecho cuando:** "Sin indexar" abre Finalizados y "Sin asignar", "Alta prioridad" y "Pendientes de clasificación" abren Activos, mostrando tantos incidentes como cuenta cada indicador; tests.
 
+- [x] **T-61 · Rechazar la reasignación al mismo técnico** — RF-7
+  **Hecho cuando:** reasignar al técnico actual devuelve 409 y el incidente conserva estado, fechas y auditoría; el botón de confirmar está desactivado mientras la selección sea el técnico actual; tests.
+
+- [x] **T-62 · Validar el nombre completo del técnico** — RF-2
+  **Hecho cuando:** `POST /api/technicians` con números o símbolos en el nombre devuelve 422 con mensaje en español; se aceptan tildes, ñ, apóstrofes y guiones; tests.
+
 ## Bloque 7 — Cierre
 
 - [ ] **T-44 · Demostrar el flujo completo** — RF-1…RF-16

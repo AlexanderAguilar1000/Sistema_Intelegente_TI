@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.corporativoTI.SistemaInteligenteTI.audit.repository.IncidentEventRepository;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Area;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.IncidentType;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
@@ -21,6 +22,8 @@ import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -32,7 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * RF-6 y RF-7 (T-16): reasignar a otro técnico del área deja el incidente en Asignado con el nuevo
  * responsable; cambiar el área a una que excluye al técnico actual lo devuelve a Registrado sin
- * técnico; el técnico anterior que intenta actuar recibe 403.
+ * técnico; el técnico anterior que intenta actuar recibe 403. T-61: reasignar al técnico actual
+ * devuelve 409 sin cambiar estado, fechas ni auditoría.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,6 +48,7 @@ class IncidentReassignmentTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private UserRepository userRepository;
     @Autowired private IncidentRepository incidentRepository;
+    @Autowired private IncidentEventRepository eventRepository;
 
     private User supervisor;
     private User otherSupervisor;
@@ -149,6 +154,32 @@ class IncidentReassignmentTest {
         Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
         assertThat(saved.getAssignedTo().getId()).isEqualTo(firstTechnician.getId());
         assertThat(saved.getStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = IncidentStatus.class,
+            names = {"ASSIGNED", "IN_PROGRESS"})
+    void reassignmentToTheCurrentTechnicianIsRejectedAndChangesNothing(IncidentStatus initial)
+            throws Exception {
+        Incident incident = assignedIncident(initial);
+        Instant assignedAt = incident.getAssignedAt();
+        Instant startedAt = incident.getStartedAt();
+
+        // Otro supervisor, para detectar que tampoco cambia quién asignó.
+        assign(otherSupervisor, incident.getId(), firstTechnician)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("TECHNICIAN_ALREADY_ASSIGNED"))
+                .andExpect(jsonPath("$.message").value(containsString("ya es el responsable")));
+
+        incidentRepository.flush();
+        Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(initial);
+        assertThat(saved.getAssignedTo().getId()).isEqualTo(firstTechnician.getId());
+        assertThat(saved.getAssignedBy().getId()).isEqualTo(supervisor.getId());
+        assertThat(saved.getAssignedAt()).isEqualTo(assignedAt);
+        assertThat(saved.getStartedAt()).isEqualTo(startedAt);
+        assertThat(eventRepository.findByIncidentIdOrderByIdAsc(incident.getId())).isEmpty();
     }
 
     @Test

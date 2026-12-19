@@ -12,6 +12,9 @@ import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * RF-2: {@code POST /api/technicians} crea un técnico con rol y área; rechaza usuario repetido,
- * área fuera de catálogo y campos faltantes indicando la causa.
+ * área fuera de catálogo y campos faltantes indicando la causa. T-62: el nombre completo no admite
+ * números ni símbolos; sí tildes, ñ, apóstrofes, guiones y espacios.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -49,18 +53,18 @@ class TechnicianControllerTest {
     void createsTechnicianWithTechnicianRoleAndArea() throws Exception {
         postTechnician(
                         """
-                        {"fullName": "Marta Técnica T07", "username": "marta.t07", "area": "DATABASE"}
+                        {"fullName": "Marta Técnica", "username": "marta.t07", "area": "DATABASE"}
                         """)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.fullName").value("Marta Técnica T07"))
+                .andExpect(jsonPath("$.fullName").value("Marta Técnica"))
                 .andExpect(jsonPath("$.role").value("TECHNICIAN"))
                 .andExpect(jsonPath("$.area").value("DATABASE"));
 
         User saved = userRepository.findByUsername("marta.t07").orElseThrow();
         assertThat(saved.getRole()).isEqualTo(Role.TECHNICIAN);
         assertThat(saved.getArea()).isEqualTo(Area.DATABASE);
-        assertThat(saved.getFullName()).isEqualTo("Marta Técnica T07");
+        assertThat(saved.getFullName()).isEqualTo("Marta Técnica");
     }
 
     @Test
@@ -88,7 +92,7 @@ class TechnicianControllerTest {
     void rejectsAreaOutsideTheCatalogIndicatingTheCause() throws Exception {
         postTechnician(
                         """
-                        {"fullName": "Sin Área T07", "username": "area.mala.t07", "area": "COCINA"}
+                        {"fullName": "Sin Área", "username": "area.mala.t07", "area": "COCINA"}
                         """)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errorCode").value("INVALID_AREA"))
@@ -114,11 +118,61 @@ class TechnicianControllerTest {
     void rejectsMissingUsernameIndicatingTheField() throws Exception {
         postTechnician(
                         """
-                        {"fullName": "Sin Usuario T07", "username": "   ", "area": "SECURITY"}
+                        {"fullName": "Sin Usuario", "username": "   ", "area": "SECURITY"}
                         """)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errorCode").value("MISSING_FIELD"))
                 .andExpect(jsonPath("$.message").value(containsString("username")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "Ana 2", "R2D2", "Ana_María", "Ana@López", "Ana.López", "Ana, López", "Ana (TI)",
+                "-Ana", "Ana-", "Ana--López", "'", "Ana 😀"
+            })
+    void rejectsFullNameWithNumbersOrSymbols(String fullName) throws Exception {
+        postTechnician(
+                        """
+                        {"fullName": "%s", "username": "nombre.malo.t62", "area": "SECURITY"}
+                        """
+                                .formatted(fullName))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_FULL_NAME"))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "El nombre completo solo puede contener letras, espacios,"
+                                                + " apóstrofes y guiones."));
+
+        assertThat(userRepository.findByUsername("nombre.malo.t62")).isEmpty();
+    }
+
+    /** Cada caso: nombre enviado y nombre que debe quedar guardado. */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            textBlock =
+                    """
+                    José Núñez Agüero        | José Núñez Agüero
+                    Liam O'Connor            | Liam O'Connor
+                    Liam O’Connor            | Liam O’Connor
+                    Ana-María Pérez          | Ana-María Pérez
+                    "Jose\u0301 Nu\u0301n\u0303ez" | José Núñez
+                    "  Ana   María  "        | Ana María
+                    """)
+    void acceptsAccentsApostrophesHyphensAndSpaces(String sent, String stored) throws Exception {
+        postTechnician(
+                        """
+                        {"fullName": "%s", "username": "nombre.bueno.t62", "area": "SECURITY"}
+                        """
+                                .formatted(sent))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fullName").value(stored));
+
+        assertThat(userRepository.findByUsername("nombre.bueno.t62").orElseThrow().getFullName())
+                .isEqualTo(stored);
     }
 
     private User saveUser(String username, Role role, Area area) {
@@ -215,7 +269,7 @@ class TechnicianControllerTest {
     void rejectsMissingAreaIndicatingTheField() throws Exception {
         postTechnician(
                         """
-                        {"fullName": "Sin Área T07", "username": "sin.area.t07"}
+                        {"fullName": "Sin Área", "username": "sin.area.t07"}
                         """)
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.errorCode").value("MISSING_FIELD"))

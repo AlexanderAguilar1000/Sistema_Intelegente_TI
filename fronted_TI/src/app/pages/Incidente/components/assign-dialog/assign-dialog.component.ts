@@ -32,6 +32,11 @@ export class AssignDialogComponent {
   title = computed(() => (this.incident().assignedTo ? 'Reasignar incidente' : 'Asignar incidente'));
 
   selected = signal<number | null>(null);
+  /** Sin selección válida o con el técnico actual no hay nada que confirmar (RF-7). */
+  canConfirm = computed(() => {
+    const selected = this.selected();
+    return selected !== this.incident().assignedTo && this.candidates().some((u) => u.id === selected);
+  });
   saving = signal(false);
   submitError = signal<string | null>(null);
 
@@ -51,7 +56,7 @@ export class AssignDialogComponent {
 
   submit() {
     const technician = this.candidates().find((u) => u.id === this.selected());
-    if (!technician || this.saving()) return;
+    if (!technician || !this.canConfirm() || this.saving()) return;
     this.saving.set(true);
     this.submitError.set(null);
     this.incidents.assignIncident(this.incident().id, technician.id, technician.fullName).subscribe({

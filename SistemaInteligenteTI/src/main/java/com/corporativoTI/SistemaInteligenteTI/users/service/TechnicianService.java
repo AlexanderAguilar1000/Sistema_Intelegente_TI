@@ -11,6 +11,7 @@ import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import com.corporativoTI.SistemaInteligenteTI.users.repository.UserRepository;
 import java.util.List;
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Service;
 public class TechnicianService {
 
     private static final Pattern FULL_NAME_PATTERN =
-            Pattern.compile("\\p{L}+(?:[ '\\-]\\p{L}+)*");
+            Pattern.compile("\\p{L}+(?:[ '’\\-]\\p{L}+)*");
 
     private final UserRepository userRepository;
     private final RoleGuard roleGuard;
@@ -86,7 +87,11 @@ public class TechnicianService {
 
     /** Solo letras (con tildes y ñ), separadas por espacios, apóstrofes o guiones: sin números ni símbolos. */
     private static String requireValidFullName(String value) {
-        String fullName = requireText(value, "fullName");
+        // NFC une cada letra con su tilde (el texto pegado puede traerlas separadas) y los
+        // espacios repetidos se reducen a uno: ninguno de los dos es un símbolo (RF-2).
+        String fullName =
+                Normalizer.normalize(requireText(value, "fullName"), Normalizer.Form.NFC)
+                        .replaceAll(" {2,}", " ");
         if (!FULL_NAME_PATTERN.matcher(fullName).matches()) {
             throw new InvalidFullNameException();
         }

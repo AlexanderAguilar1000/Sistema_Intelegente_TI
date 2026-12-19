@@ -41,6 +41,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Si el nombre de usuario ya existe, entonces el sistema deberá rechazar el alta e indicarlo.
 - Si falta algún dato obligatorio, entonces el sistema deberá rechazar el alta indicando el campo faltante.
 - Cada técnico deberá pertenecer exactamente a un área.
+- Si el nombre completo contiene números o símbolos distintos de espacios, apóstrofes o guiones, entonces el sistema deberá rechazar el alta indicando el motivo.
 
 ### RF-3 Registro de incidente y clasificación (flujo síncrono)
 - Cuando el supervisor registre un incidente con título y descripción, el sistema deberá solicitar su clasificación (RF-4) y esperar la respuesta hasta el límite de RNF-1 antes de confirmar el registro.
@@ -74,6 +75,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Si el técnico elegido no pertenece al área del incidente, entonces el sistema deberá rechazar la asignación indicando el motivo.
 - Cuando el supervisor seleccione un incidente para asignar, el sistema deberá ofrecer únicamente técnicos del área responsable.
 - Mientras un incidente esté Asignado o En progreso, cuando el supervisor lo reasigne a otro técnico del área, el sistema deberá cambiar el responsable, dejarlo en estado **Asignado** y registrar la reasignación.
+- Si el técnico elegido ya es el responsable del incidente, entonces el sistema deberá rechazar la reasignación indicando el motivo, sin cambiar su estado ni sus fechas; la interfaz no deberá permitir confirmarla.
 - Si el incidente está cerrado, entonces el sistema deberá impedir asignarlo o reasignarlo.
 - Si un técnico que ha dejado de ser el responsable intenta actuar sobre el incidente, entonces el sistema deberá rechazar la acción explicando que ya no está asignado a él.
 

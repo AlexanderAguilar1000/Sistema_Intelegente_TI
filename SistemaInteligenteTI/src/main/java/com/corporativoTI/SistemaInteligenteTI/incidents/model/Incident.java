@@ -6,6 +6,7 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.IncidentClosedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.IncidentNotClassifiedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionTooShortException;
+import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAlreadyAssignedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAreaMismatchException;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import jakarta.persistence.Column;
@@ -216,6 +217,9 @@ public class Incident {
         }
         if (technician.getArea() != area) { //solo se puede asignar a un técnico de su área
             throw new TechnicianAreaMismatchException(technician.getArea(), area);
+        }
+        if (isAssignedTo(technician)) { // reasignar al responsable actual no cambia nada (RF-7)
+            throw new TechnicianAlreadyAssignedException(id);
         }
         this.assignedTo = technician;///cumple todo esto y guarda los valores 
         this.assignedBy = supervisor;

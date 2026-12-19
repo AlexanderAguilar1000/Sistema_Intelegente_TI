@@ -40,7 +40,7 @@
 
       <footer class="footer">
         <button type="button" class="btn-outline" (click)="close()" [disabled]="saving()">Cancelar</button>
-        <button type="button" class="btn-primary" (click)="submit()" [disabled]="selected() === null || !candidates().length || saving()">
+        <button type="button" class="btn-primary" (click)="submit()" [disabled]="!canConfirm() || saving()">
           {{ saving() ? 'Asignando…' : 'Asignar' }}
         </button>
       </footer>

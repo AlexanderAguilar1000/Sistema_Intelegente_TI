@@ -32,7 +32,7 @@ class SupervisorOnlyActionsTest {
     private static final String USER_HEADER = "X-User-Id";
     private static final String VALID_BODY =
             """
-            {"fullName": "Nuevo Técnico T06", "username": "nuevo.t06", "area": "SECURITY"}
+            {"fullName": "Nuevo Técnico", "username": "nuevo.t06", "area": "SECURITY"}
             """;
 
     @Autowired private MockMvc mockMvc;
