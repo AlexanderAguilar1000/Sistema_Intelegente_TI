@@ -14,6 +14,7 @@ from app.clients.embedder import Embedder, EmbedderInfo
 from app.clients.groq_client import GroqClient, LlmClient
 from app.core.errors import (
     AiUnavailableError,
+    InsufficientInformationError,
     InvalidClassificationError,
     InvalidRecommendationError,
 )
@@ -43,8 +44,10 @@ def create_app(
     """Crea la aplicación; el modelo se carga una sola vez, al arrancar."""  # claro el modelo de IA se carga una sola vez no cada vez que se hace una llamada HTTP
 
     @asynccontextmanager  # Esta es una función asincrona entonces se va a cargar el modelo de IA , pero mientras carga se va a guardar las rutas que esta en la linea 23
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:#Esto crea un objeto app: FastAPI 
-        app.state.embedder = ( 
+    async def lifespan(
+        app: FastAPI,
+    ) -> AsyncIterator[None]:  # Esto crea un objeto app: FastAPI
+        app.state.embedder = (
             embedder_loader()
         )  # entonces aqui llamo a la función embedder_loader para cargar el modelo
         app.state.groq = groq_client or GroqClient()
@@ -67,6 +70,12 @@ def create_app(
         _: Request, error: InvalidClassificationError
     ) -> JSONResponse:
         return _error(422, "INVALID_CLASSIFICATION", str(error))
+
+    @app.exception_handler(InsufficientInformationError)
+    async def insufficient_information(
+        _: Request, error: InsufficientInformationError
+    ) -> JSONResponse:
+        return _error(422, "INSUFFICIENT_INFORMATION", str(error))
 
     @app.exception_handler(InvalidRecommendationError)
     async def invalid_recommendation(

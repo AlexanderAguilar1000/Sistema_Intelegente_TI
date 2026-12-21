@@ -13,6 +13,8 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Area;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.IncidentType;
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CreateIncidentRequest;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRegistrationResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
@@ -47,7 +49,7 @@ class IncidentRegistrationClassificationTest {
         return userRepository.findByUsername("laura.supervisora").orElseThrow();
     }
 
-    private IncidentResponse register() {
+    private IncidentRegistrationResponse register() {
         return incidentService.registerIncident(
                 supervisor(),
                 new CreateIncidentRequest(
@@ -63,7 +65,7 @@ class IncidentRegistrationClassificationTest {
         when(aiClient.classify(any()))
                 .thenReturn(new AiResult.Success<>(classification("ACCESS", "HIGH", "SECURITY")));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         assertThat(response.classificationStatus()).isEqualTo("AI_CLASSIFIED");
         assertThat(response.type()).isEqualTo("ACCESS");
@@ -84,7 +86,7 @@ class IncidentRegistrationClassificationTest {
         when(aiClient.classify(any()))
                 .thenReturn(new AiResult.Success<>(classification("BUG", "LOW", "APPLICATIONS")));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         ArgumentCaptor<ClassificationRequest> captor =
                 ArgumentCaptor.forClass(ClassificationRequest.class);
@@ -108,7 +110,7 @@ class IncidentRegistrationClassificationTest {
     void savesTheIncidentAsPendingWhenTheAiIsUnavailableOrTimesOut() {
         when(aiClient.classify(any())).thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         assertSavedAsPending(response);
     }
@@ -118,7 +120,7 @@ class IncidentRegistrationClassificationTest {
         when(aiClient.classify(any()))
                 .thenReturn(new AiResult.Rejected<>("INVALID_CLASSIFICATION", "valor fuera de catálogo"));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         assertSavedAsPending(response);
     }
@@ -128,7 +130,7 @@ class IncidentRegistrationClassificationTest {
         when(aiClient.classify(any()))
                 .thenReturn(new AiResult.Success<>(classification("MAGIA", "HIGH", "SECURITY")));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         assertSavedAsPending(response);
     }
@@ -138,12 +140,59 @@ class IncidentRegistrationClassificationTest {
         when(aiClient.classify(any()))
                 .thenReturn(new AiResult.Success<>(classification("ACCESS", null, "SECURITY")));
 
-        IncidentResponse response = register();
+        IncidentRegistrationResponse response = register();
 
         assertSavedAsPending(response);
     }
 
-    private void assertSavedAsPending(IncidentResponse response) {
+    // --- T-64: motivo del pendiente (RF-3, RF-4) ---
+
+    @Test
+    void pendingReasonIsNullWhenTheIncidentIsClassified() {
+        when(aiClient.classify(any()))
+                .thenReturn(new AiResult.Success<>(classification("ACCESS", "HIGH", "SECURITY")));
+
+        assertThat(register().pendingReason()).isNull();
+    }
+
+    @Test
+    void pendingReasonIsInsufficientInformationWhenTheAiSaysSo() {
+        when(aiClient.classify(any()))
+                .thenReturn(
+                        new AiResult.Rejected<>(
+                                "INSUFFICIENT_INFORMATION",
+                                "el texto no permite clasificar el incidente"));
+
+        IncidentRegistrationResponse response = register();
+
+        assertThat(response.pendingReason()).isEqualTo("INSUFFICIENT_INFORMATION");
+        assertSavedAsPending(response);
+    }
+
+    @Test
+    void pendingReasonIsAiFailedForAnyOtherFailure() {
+        when(aiClient.classify(any()))
+                .thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"))
+                .thenReturn(new AiResult.Unavailable<>("estado HTTP 503"))
+                .thenReturn(new AiResult.Rejected<>("INVALID_CLASSIFICATION", "valor fuera de catálogo"))
+                .thenReturn(new AiResult.Success<>(classification("MAGIA", "HIGH", "SECURITY")));
+
+        for (int i = 0; i < 4; i++) {
+            IncidentRegistrationResponse response = register();
+            assertThat(response.pendingReason()).isEqualTo("AI_FAILED");
+            assertSavedAsPending(response);
+        }
+    }
+
+    @Test
+    void detailAndListResponsesDoNotCarryPendingReason() {
+        assertThat(IncidentDetailResponse.class.getRecordComponents())
+                .noneMatch(component -> component.getName().equals("pendingReason"));
+        assertThat(IncidentResponse.class.getRecordComponents())
+                .noneMatch(component -> component.getName().equals("pendingReason"));
+    }
+
+    private void assertSavedAsPending(IncidentRegistrationResponse response) {
         assertThat(response.classificationStatus()).isEqualTo("PENDING");
         assertThat(response.type()).isNull();
         assertThat(response.priority()).isNull();

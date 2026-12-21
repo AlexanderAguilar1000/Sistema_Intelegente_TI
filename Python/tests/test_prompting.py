@@ -55,7 +55,14 @@ def test_el_catalogo_queda_fuera_del_texto_delimitado() -> None:
 
 def test_el_prompt_enviado_a_groq_no_contiene_datos_de_cuentas() -> None:
     groq = FakeGroq(
-        reply=json.dumps({"type": "BUG", "priority": "HIGH", "area": "APPLICATIONS"})
+        reply=json.dumps(
+            {
+                "sufficient_information": True,
+                "type": "BUG",
+                "priority": "HIGH",
+                "area": "APPLICATIONS",
+            }
+        )
     )
     body = {
         "incident_id": 42,

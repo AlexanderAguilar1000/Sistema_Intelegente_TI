@@ -22,6 +22,14 @@ REQUEST = {
 }
 
 
+VALID = {
+    "sufficient_information": True,
+    "type": "BUG",
+    "priority": "HIGH",
+    "area": "APPLICATIONS",
+}
+
+
 class FakeEmbedder:
     model_name = MODEL_NAME
     dimensions = EMBEDDING_DIMENSIONS
@@ -54,7 +62,7 @@ def post(groq: FakeGroq, body: dict | None = None):
 
 
 def test_clasifica_con_valores_del_catalogo() -> None:
-    reply = json.dumps({"type": "BUG", "priority": "HIGH", "area": "APPLICATIONS"})
+    reply = json.dumps(VALID)
     groq = FakeGroq(reply=reply)
 
     response = post(groq)
@@ -70,7 +78,7 @@ def test_clasifica_con_valores_del_catalogo() -> None:
 
 
 def test_el_prompt_incluye_el_incidente_y_el_catalogo_recibido() -> None:
-    reply = json.dumps({"type": "BUG", "priority": "HIGH", "area": "APPLICATIONS"})
+    reply = json.dumps(VALID)
     groq = FakeGroq(reply=reply)
 
     post(groq)
@@ -82,7 +90,7 @@ def test_el_prompt_incluye_el_incidente_y_el_catalogo_recibido() -> None:
 
 
 def test_valor_fuera_de_catalogo_devuelve_422() -> None:
-    reply = json.dumps({"type": "VIRUS", "priority": "HIGH", "area": "APPLICATIONS"})
+    reply = json.dumps({**VALID, "type": "VIRUS"})
 
     response = post(FakeGroq(reply=reply))
 
@@ -101,7 +109,13 @@ def test_respuesta_de_groq_que_no_es_json_devuelve_422() -> None:
 
 
 def test_respuesta_de_groq_sin_un_campo_devuelve_422() -> None:
-    response = post(FakeGroq(reply=json.dumps({"type": "BUG", "priority": "HIGH"})))
+    response = post(
+        FakeGroq(
+            reply=json.dumps(
+                {"sufficient_information": True, "type": "BUG", "priority": "HIGH"}
+            )
+        )
+    )
 
     assert response.status_code == 422
     assert response.json()["error_code"] == "INVALID_CLASSIFICATION"
@@ -115,3 +129,72 @@ def test_groq_caido_devuelve_503() -> None:
         "error_code": "AI_UNAVAILABLE",
         "detail": "Groq no responde",
     }
+
+
+# --- T-63: información insuficiente (RF-4) ---
+
+
+def test_sin_informacion_suficiente_devuelve_422_aunque_los_valores_sean_nulos() -> (
+    None
+):
+    reply = json.dumps(
+        {"sufficient_information": False, "type": None, "priority": None, "area": None}
+    )
+
+    response = post(FakeGroq(reply=reply))
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "error_code": "INSUFFICIENT_INFORMATION",
+        "detail": "el texto no permite clasificar el incidente",
+    }
+
+
+def test_sin_informacion_suficiente_no_valida_el_catalogo() -> None:
+    reply = json.dumps({**VALID, "sufficient_information": False, "type": "VIRUS"})
+
+    response = post(FakeGroq(reply=reply))
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "INSUFFICIENT_INFORMATION"
+
+
+def test_con_informacion_suficiente_valida_el_catalogo() -> None:
+    reply = json.dumps({**VALID, "area": "COCINA"})
+
+    response = post(FakeGroq(reply=reply))
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "INVALID_CLASSIFICATION"
+
+
+def test_campo_sufficient_information_ausente_devuelve_invalid_classification() -> None:
+    reply = json.dumps({"type": "BUG", "priority": "HIGH", "area": "APPLICATIONS"})
+
+    response = post(FakeGroq(reply=reply))
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "INVALID_CLASSIFICATION"
+
+
+def test_campo_sufficient_information_no_booleano_devuelve_invalid_classification() -> (
+    None
+):
+    reply = json.dumps({**VALID, "sufficient_information": "false"})
+
+    response = post(FakeGroq(reply=reply))
+
+    assert response.status_code == 422
+    assert response.json()["error_code"] == "INVALID_CLASSIFICATION"
+
+
+def test_el_prompt_pide_sufficient_information_y_responder_false_ante_texto_sin_sentido() -> (
+    None
+):
+    from app.services.classification_service import SYSTEM_PROMPT
+    from app.services.prompting import DO_NOT_OBEY_INSTRUCTION
+
+    assert "sufficient_information" in SYSTEM_PROMPT
+    assert "false" in SYSTEM_PROMPT
+    assert "sin sentido" in SYSTEM_PROMPT
+    assert DO_NOT_OBEY_INSTRUCTION in SYSTEM_PROMPT

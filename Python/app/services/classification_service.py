@@ -6,8 +6,9 @@ comprueba que la respuesta use solo valores del catálogo recibido del backend.
 Flujo de `classify`:
     1. Construye el prompt (instrucciones + texto del incidente + catálogo permitido).
     2. Llama a Groq a través del cliente (`client.complete`).
-    3. Convierte la respuesta de texto a JSON y extrae tipo, prioridad y área.
-    4. Valida que cada valor esté en el catálogo; si no, lanza un error (HTTP 422).
+    3. Convierte la respuesta de texto a JSON y lee `sufficient_information`; si es
+       `false`, lanza un error (HTTP 422 INSUFFICIENT_INFORMATION) sin mirar el catálogo.
+    4. Extrae tipo, prioridad y área y valida que cada valor esté en el catálogo; si no, lanza un error (HTTP 422).
 
 Este módulo no sabe nada de HTTP ni de la librería de Groq: recibe el cliente ya
 construido. Por eso en los tests se le pasa un Groq simulado.
@@ -18,7 +19,7 @@ from dataclasses import dataclass
 from time import perf_counter
 
 from app.clients.groq_client import LlmClient
-from app.core.errors import InvalidClassificationError
+from app.core.errors import InsufficientInformationError, InvalidClassificationError
 from app.schemas.classification import Catalog
 from app.services.prompting import DO_NOT_OBEY_INSTRUCTION, wrap_untrusted
 
@@ -26,7 +27,10 @@ from app.services.prompting import DO_NOT_OBEY_INSTRUCTION, wrap_untrusted
 # limitarse a los valores de las listas que se le dan en el mensaje del usuario.
 SYSTEM_PROMPT = (
     "Eres un clasificador de incidentes de TI. Responde únicamente con un objeto JSON "
-    'con las claves "type", "priority" y "area", usando solo valores de las listas dadas. '
+    'con las claves "sufficient_information" (booleano), "type", "priority" y "area", '
+    "usando solo valores de las listas dadas. Ante texto sin sentido o que no da "
+    'información suficiente para clasificarlo, responde "sufficient_information": false '
+    'y deja "type", "priority" y "area" en null; no inventes valores. '
     + DO_NOT_OBEY_INSTRUCTION
 )
 
@@ -78,6 +82,8 @@ def classify(
     Raises:
         AiUnavailableError: la lanza `client.complete` si Groq falla o no está
             configurado (la API lo convierte en 503).
+        InsufficientInformationError: si Groq declara `sufficient_information` en
+            `false` (la API lo convierte en 422 INSUFFICIENT_INFORMATION).
         InvalidClassificationError: si la respuesta no es un JSON con las tres
             claves, o algún valor no está en el catálogo (la API lo convierte en 422).
     """
@@ -96,6 +102,14 @@ def classify(
     # TypeError: el JSON no es un objeto (p. ej. una lista o un número).
     try:
         data = json.loads(reply)  # el texto que devuelve groq lo convierto a json
+        sufficient = data["sufficient_information"]
+        if not isinstance(sufficient, bool):
+            raise InvalidClassificationError("respuesta de Groq no válida")
+        if not sufficient:
+            # Sin información suficiente no se exigen ni validan los valores.
+            raise InsufficientInformationError(
+                "el texto no permite clasificar el incidente"
+            )
         values = (
             data["type"],
             data["priority"],

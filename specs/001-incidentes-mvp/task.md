@@ -209,6 +209,19 @@ Decisiones D20 y D21 del plan. Las tareas de backend van primero.
 - [x] **T-62 · Validar el nombre completo del técnico** — RF-2
   **Hecho cuando:** `POST /api/technicians` con números o símbolos en el nombre devuelve 422 con mensaje en español; se aceptan tildes, ñ, apóstrofes y guiones; tests.
 
+## Bloque 6c — Enmienda: información insuficiente en la clasificación
+
+Decisión D22 del plan. Nace de la descripción sin sentido ("qqqq"), que hoy la IA clasifica inventando valores del catálogo. Las tareas van en orden: servicio de IA, backend e interfaz.
+
+- [x] **T-63 · Permitir que la IA diga que no hay información suficiente** — RF-4
+  **Hecho cuando:** `POST /ai/v1/classifications` pide a Groq el campo `sufficient_information`; con `false` devuelve 422 `INSUFFICIENT_INFORMATION` aunque `type`, `priority` y `area` vengan nulos o fuera de catálogo; con `true` valida el catálogo como hasta ahora; con el campo ausente o no booleano devuelve 422 `INVALID_CLASSIFICATION`; el prompt indica responder `false` ante texto sin sentido y mantiene el texto del usuario delimitado; `pytest` con Groq simulado en los cuatro casos.
+
+- [x] **T-64 · Devolver el motivo cuando el incidente queda pendiente al registrarlo** — RF-3, RF-4
+  **Hecho cuando:** la respuesta de `POST /api/incidents` incluye `pendingReason`: `null` si quedó clasificado, `INSUFFICIENT_INFORMATION` si la IA simulada contestó 422 con ese código y `AI_FAILED` si tardó más de 10 s, devolvió 503 o una respuesta inválida; en todos los casos el incidente se guarda como Registrado y pendiente, sin cambiar el esquema; `./mvnw test` con tests de los tres casos y de que el detalle y el listado no cambian.
+
+- [ ] **T-65 · Explicar en el diálogo por qué quedó pendiente** — RF-3
+  **Hecho cuando:** al registrar un incidente con `pendingReason` `INSUFFICIENT_INFORMATION` el diálogo muestra "La descripción no tiene detalle suficiente para clasificarlo"; con `AI_FAILED` muestra el aviso genérico de pendiente actual; con `null` sigue mostrando que fue clasificado por IA; la interfaz solo traduce el código, sin decidir; `npm test` en verde.
+
 ## Bloque 7 — Cierre
 
 - [ ] **T-44 · Demostrar el flujo completo** — RF-1…RF-16

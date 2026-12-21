@@ -10,7 +10,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailRespon
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentKpisResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
-import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRegistrationResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentSummaryResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
@@ -55,7 +55,7 @@ public class IncidentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public IncidentResponse registerIncident(
+    public IncidentRegistrationResponse registerIncident(
             @ActiveUser User activeUser, @RequestBody CreateIncidentRequest request) {
         return incidentService.registerIncident(activeUser, request);
     }

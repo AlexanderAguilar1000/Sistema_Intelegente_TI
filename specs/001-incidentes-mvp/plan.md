@@ -21,7 +21,7 @@ Solo presentación: ningún cálculo de estado ni regla de negocio; habilita o d
 - `technicians/` — alta de técnico con selector de área (RF-2).
 - `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (vista, prioridad, estado, pendientes, sin asignar, sin indexar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Pestañas Activos (por defecto), Finalizados y Todos (decisión D20). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
 - `incidents/detail/` — detalle, acciones de iniciar, analizar, resolver y cerrar sin solución (RF-9, RF-10, RF-11, RF-12, RF-14).
-- `incidents/create/` — formulario de registro con aviso de no escribir contraseñas (RF-3, RNF-4).
+- `incidents/create/` — formulario de registro con aviso de no escribir contraseñas (RF-3, RNF-4). Si el incidente queda pendiente, muestra el aviso específico de información insuficiente o el genérico, según el motivo que devuelve el backend; el texto lo compone la interfaz a partir del código, sin decidir nada.
 - `incidents/classification/` — corrección manual y reintento de clasificación (RF-4, RF-6).
 - `incidents/assignment/` — asignación y reasignación con lista de técnicos del área (RF-7).
 - `dashboard/` — Panel del supervisor, ruta de entrada de ese rol y primera opción de su menú: indicadores de acción con enlace al listado filtrado, lista "Requiere atención", carga por técnico y distribución por prioridad con barras hechas en CSS; estados de carga, vacío y error con reintento (RF-16). La guarda de ruta lo reserva al supervisor (RF-1).
@@ -46,7 +46,7 @@ Capas por módulo: `controller` (entrada/salida REST) → `dto` (contratos de pe
 Capas por responsabilidad, análogas a las del backend (decisión D15): `api` → `schemas` → `services` → `repositories` / `clients`. Un módulo solo existe cuando la tarea que lo necesita lo crea.
 - `api/` — routers `classifications`, `analyses`, `embeddings`, `health` (equivalen a los controladores): validan el cuerpo y delegan.
 - `schemas/` — modelos Pydantic de petición y respuesta, incluido el `Catalog` recibido (equivalen a los DTO).
-- `services/classification_service.py` — construcción del prompt y validación contra el catálogo recibido (RF-4).
+- `services/classification_service.py` — construcción del prompt y validación contra el catálogo recibido; si Groq indica que no hay información suficiente, lo trata como error 422 sin exigir valores de catálogo (RF-4).
 - `services/retrieval_service.py` — embedding de la consulta, búsqueda de los 3 vecinos más cercanos con umbral, exclusión del propio incidente y de los no indexados (RF-11, RF-13).
 - `services/recommendation_service.py` — prompt RAG con casos similares, recomendación general si no hay casos, validación de que haya al menos un paso con texto (RF-11).
 - `services/prompting.py` — delimitación del texto de usuario como dato, no como instrucción (RNF-5).
@@ -123,6 +123,8 @@ Errores homogéneos: `{ "errorCode": "...", "message": "<en español>" }`. 400 s
 ```
 Una página fuera de rango devuelve `incidents: []`, `empty: true` y los totales reales. No se expone el `Page` de Spring tal cual: el DTO es propio para no atar el contrato al framework.
 
+**Motivo del pendiente en el registro — RF-3, RF-4.** La respuesta de `POST /api/incidents` añade `pendingReason`: `null` si el incidente quedó clasificado, `INSUFFICIENT_INFORMATION` si la IA contestó 422 con ese código, y `AI_FAILED` para cualquier otro fallo (plazo agotado, 503, respuesta inválida). Solo viaja en esa respuesta: no se guarda ni cambia el esquema, y el detalle y el listado no lo incluyen. La interfaz traduce el código al texto en español ("La descripción no tiene detalle suficiente para clasificarlo" o el aviso genérico de pendiente). El reintento de clasificación sigue devolviendo el detalle del incidente sin `pendingReason`.
+
 **Vistas del listado — RF-8.** `view` admite `ACTIVE` (Registrado, Asignado, En progreso), `FINISHED` (Resuelto, Cerrado sin solución) y `ALL`. Si falta, la API no filtra por vista (equivale a `ALL`), y un valor distinto devuelve 422. Se combina con los demás filtros antes de paginar; una combinación contradictoria (`view=ACTIVE&status=RESOLVED`) devuelve una lista vacía. `open=true` se conserva porque lo usa el indicador "Alta prioridad" del Panel.
 
 La interfaz pide `view=ACTIVE` cuando no se indica otra. Si la URL trae filtros sin `view`, elige la vista que contiene sus resultados: `FINISHED` para `unindexed=true` o `status` `RESOLVED` o `CLOSED_WITHOUT_SOLUTION`, y `ACTIVE` en el resto. Así los enlaces del Panel abren la pestaña correcta. En la URL de la pantalla se omite `view` cuando coincide con la que se deduciría, pero a la API se envía siempre.
@@ -164,6 +166,12 @@ petición  { "incident_id": 42, "title": "...", "description": "...",
 503       { "error_code": "AI_UNAVAILABLE", "detail": "..." }
 ```
 Tiempo límite del cliente: 10 s (RNF-1). Cualquier 4xx, 5xx o agotamiento del plazo ⇒ el incidente queda `PENDING` (RF-3).
+
+*Enmienda — información insuficiente (RF-3, RF-4).* Groq responde un JSON con `sufficient_information` (booleano) además de `type`, `priority` y `area`. Si es `false`, los tres valores pueden venir nulos y Python **no** los valida contra el catálogo; contesta:
+```json
+422       { "error_code": "INSUFFICIENT_INFORMATION", "detail": "el texto no permite clasificar el incidente" }
+```
+Si falta `sufficient_information` o no es booleano, la respuesta no es válida (`INVALID_CLASSIFICATION`). Si es `true`, se valida como hasta ahora: los tres valores deben ser del catálogo. El prompt pide expresamente responder `false` ante texto sin sentido en lugar de inventar valores.
 
 **b) `POST /ai/v1/analyses` — RF-11, RNF-2, RNF-5**
 ```json
@@ -234,12 +242,13 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 | D19 | **Umbrales de espera en configuración** (`@ConfigurationProperties`) y reloj inyectado (`Clock`) (RF-16) | Se ajustan sin recompilar y los tests fijan la hora para comprobar "N horas" de forma determinista | Constantes en el código: cambiar un umbral exigiría desplegar. Columna o tabla de SLA: cambio de esquema para tres números |
 | D20 | **Vistas del listado como parámetro `view`** resuelto en el backend, con `ACTIVE` por defecto solo en la interfaz (RF-8) | Los estados que forman cada vista se deciden en un único sitio, la paginación y los totales salen bien y la API sigue siendo compatible con quien no envía `view` | Filtrar en Angular: solo afectaría a la página visible. Permitir varios valores en `status`: deja en la interfaz la regla de qué es "finalizado" |
 | D21 | **Orden del técnico** por prioridad y antigüedad calculado en la consulta, solo en la vista Activos (RF-8) | Lo urgente y antiguo queda primero sin cambiar el esquema ni el listado del supervisor | Ordenar en Angular: solo ordenaría la página visible. Columna numérica de prioridad: exigiría una migración |
+| D22 | **La IA puede declarar información insuficiente** mediante `sufficient_information` en el JSON de Groq, y el servicio Python lo traduce al error 422 `INSUFFICIENT_INFORMATION`; el backend lo trata como cualquier clasificación rechazada (incidente pendiente) y solo añade el motivo en la respuesta del registro (RF-3, RF-4) | Hoy el modelo está obligado a elegir valores del catálogo, así que ante texto sin sentido ("qqqq") inventa una clasificación válida que nadie revisa. Reutiliza el camino de "pendiente" que ya existe y no cambia el esquema ni añade dependencias | Longitud mínima o detección de texto sin sentido con expresiones regulares en el backend: no detecta cadenas largas sin significado y falla con acentos, siglas e idiomas (la longitud mínima y máxima se trata aparte, duda abierta de la spec). Guardar el motivo en base de datos: exigiría migración para un dato que solo se muestra una vez |
 
 ## 6. Estrategia de test
 
 **Backend — `./mvnw test`**
 1. Dominio, sin infraestructura: todas las transiciones válidas e inválidas de la máquina de estados (RF-3, RF-7, RF-10, RF-12, RF-14); pertenencia de área en la asignación (RF-7); longitud mínima de solución (RF-12); reglas de corrección manual y retirada de asignación por cambio de área (RF-6).
-2. Servicios con **cliente de IA simulado** (RNF-9): plazo agotado ⇒ incidente pendiente (RF-3, RNF-1); clasificación fuera de catálogo ⇒ pendiente (RF-4); reintento exitoso ⇒ clasificado (RF-4); indexación fallida ⇒ `indexed = false` y el incidente sigue Resuelto (RF-13, RNF-8); segundo análisis rechazado mientras hay uno en curso (RF-11).
+2. Servicios con **cliente de IA simulado** (RNF-9): plazo agotado ⇒ incidente pendiente (RF-3, RNF-1); `INSUFFICIENT_INFORMATION` ⇒ pendiente con `pendingReason` correspondiente y cualquier otro fallo ⇒ `AI_FAILED`, sin perder el incidente (RF-3, RF-4); clasificación fuera de catálogo ⇒ pendiente (RF-4); reintento exitoso ⇒ clasificado (RF-4); indexación fallida ⇒ `indexed = false` y el incidente sigue Resuelto (RF-13, RNF-8); segundo análisis rechazado mientras hay uno en curso (RF-11).
 3. Web con MockMvc, sobre el usuario activo de la cabecera: petición sin `X-User-Id` ⇒ 400 (RF-1); matriz de rol y endpoint (RF-1); técnico que abre un incidente ajeno ⇒ 403 (RF-9); supervisor que intenta analizar ⇒ 403 (RF-11); asignación a técnico de otra área ⇒ 409 con motivo (RF-7).
 4. Persistencia contra PostgreSQL real: migraciones aplicadas, restricciones que rechazan estados imposibles (RF-4, RF-7, RF-12, RF-14), filtros del listado por rol y prioridad y exclusión de pendientes (RF-8), conflicto de versión en asignación concurrente (casos límite).
 5. Contrato del cliente de IA contra un servidor HTTP simulado: 200, 422, 503 y plazo agotado para los tres endpoints de la sección 3.2.
@@ -247,14 +256,14 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 7. Indicadores y Panel con `Clock` fijo (RF-15, RF-16): cada conteo con incidentes sembrados, "Resueltos este mes" por fecha de resolución (incluido el creado el mes anterior), indicadores del técnico limitados a los suyos, umbrales por prioridad (justo por debajo y por encima), orden y límite de 5 de "Requiere atención" con su total, técnico con carga 0, pendientes fuera de la distribución por prioridad y técnico que pide el resumen ⇒ 403.
 
 **Servicio de IA — `pytest`**
-1. Validación de catálogo y parseo de la respuesta de Groq, con cliente de Groq simulado (RF-4).
+1. Validación de catálogo y parseo de la respuesta de Groq, con cliente de Groq simulado (RF-4). `sufficient_information: false` ⇒ 422 `INSUFFICIENT_INFORMATION` aunque los valores vengan nulos o fuera de catálogo; campo ausente o no booleano ⇒ `INVALID_CLASSIFICATION`.
 2. Validación de la recomendación: sin pasos con texto ⇒ 422 (RF-11).
 3. Construcción del prompt: el texto de usuario aparece delimitado y con la instrucción de no obedecer lo que contenga (RNF-5); no se incluye ningún dato de cuenta (RNF-4).
 4. Recuperación contra PostgreSQL+pgvector con datos sembrados y embeddings deterministas simulados: devuelve como mucho 3 casos, descarta los que no superan el umbral, excluye el propio incidente, los no resueltos y los no indexados (RF-11, RF-13).
 5. API con el cliente de pruebas de FastAPI: forma exacta de las respuestas y de los errores de los tres endpoints; `/embeddings` aplicado dos veces deja una sola fila (RF-13).
 
 **Frontend Angular — pruebas unitarias del propio framework**
-Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16). Sobre las vistas (RF-8): Activos por defecto, cambio de pestaña (vuelve a la primera página y quita un estado ajeno), opciones de estado de cada pestaña, "Limpiar filtros" vuelve a Activos y "Sin indexar" abre Finalizados.
+Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16). El diálogo de registro muestra el aviso de información insuficiente, el genérico de pendiente o la clasificación según `pendingReason` (RF-3). Sobre las vistas (RF-8): Activos por defecto, cambio de pestaña (vuelve a la primera página y quita un estado ajeno), opciones de estado de cada pestaña, "Limpiar filtros" vuelve a Activos y "Sin indexar" abre Finalizados.
 
 **Manual, en la demostración (criterios de la sección 8 de la spec)**
 Flujo completo de punta a punta y los tres caminos de error de la IA. Además, un guion aparte, ejecutado a mano y nunca en la suite, que llama a Groq de verdad para comprobar que sigue respondiendo en el formato esperado (RNF-9).
@@ -294,6 +303,7 @@ Regla de cierre: ninguna tarea se da por terminada con `./mvnw test` o `pytest` 
 - Las dudas menores de la sección 9 de la spec siguen abiertas, salvo el orden y la paginación del listado, ya resueltos, y no bloquean este plan.
 - **Cambio de contrato del listado:** al paginar, `GET /api/incidents` deja de devolver todos los incidentes. El frontend debe actualizarse a la vez (T-52); entre tanto solo vería la primera página. Las pruebas existentes del listado (T-11, T-12) deben seguir pasando con la página por defecto.
 - **Código que desaparece del frontend:** `buildKpis`, `buildTechnicianKpis` y `filterIncidents` de `incident.util.ts` se sustituyen por los datos del backend (D16, D17).
+- **Calidad de la descripción:** declarar "información insuficiente" depende del criterio del modelo, que puede equivocarse en ambos sentidos (clasificar ruido o rechazar un texto breve pero válido); por eso el supervisor siempre puede clasificar a mano o reintentar. La longitud mínima y máxima de título y descripción no forman parte de esta enmienda y siguen abiertas en la spec.
 - Los umbrales de espera de RF-16 (4 h, 24 h, 72 h) son una propuesta inicial; se ajustan por configuración tras ver datos reales.
 - Paginación por desplazamiento: si se crean incidentes mientras alguien recorre las páginas, uno puede repetirse o saltarse entre páginas. Aceptado para el MVP (caso límite de la spec).
 - AGENTS.md ya recoge Angular, el modelo local de embeddings y la ausencia de autenticación, así que el stack de este plan es el aprobado (principio 1).

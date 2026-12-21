@@ -20,6 +20,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.CreateIncidentReques
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentDetailResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRegistrationResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
@@ -31,6 +32,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidCatalog
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidPageParameterException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidTechnicianException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.PendingReason;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClosureReason;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentAction;
@@ -63,6 +65,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class IncidentService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String INSUFFICIENT_INFORMATION_CODE = "INSUFFICIENT_INFORMATION";
 
     /** Orden fijo del listado; el id desempata para que la paginación sea estable (RF-8). */
     private static final Sort LIST_ORDER = Sort.by(Sort.Direction.DESC, "createdAt", "id");
@@ -81,7 +84,7 @@ public class IncidentService {
      * incidente se guarda igualmente como pendiente de clasificación (D1, D11).
      */
     @Transactional
-    public IncidentResponse registerIncident(User activeUser, CreateIncidentRequest request) {
+    public IncidentRegistrationResponse registerIncident(User activeUser, CreateIncidentRequest request) {
         roleGuard.requireSupervisor(activeUser);
         String title = requireText(request.title(), "title");
         String description = requireText(request.description(), "description");
@@ -95,9 +98,9 @@ public class IncidentService {
         incident.setCreatedAt(Instant.now());
         Incident saved = incidentRepository.save(incident);
         auditService.record(saved.getId(), IncidentEventAction.CREATED, activeUser);
-        classifyWithAi(saved);
+        PendingReason pendingReason = classifyWithAiReason(saved);
 
-        return toResponse(saved);
+        return toRegistrationResponse(saved, pendingReason);
     }
 
     /**
@@ -136,6 +139,14 @@ public class IncidentService {
      * @return {@code true} si el incidente quedó clasificado
      */
     private boolean classifyWithAi(Incident incident) {
+        return classifyWithAiReason(incident) == null;
+    }
+
+    /**
+     * Igual que {@link #classifyWithAi}, pero devuelve el motivo del pendiente: {@code null} si
+     * quedó clasificado (D22).
+     */
+    private PendingReason classifyWithAiReason(Incident incident) {
         AiResult<ClassificationResponse> result =
                 aiClient.classify(
                         new ClassificationRequest(
@@ -143,8 +154,14 @@ public class IncidentService {
                                 incident.getTitle(),
                                 incident.getDescription(),
                                 catalog()));
+        if (result instanceof AiResult.Rejected<ClassificationResponse> rejected//Mira lo que esta haciendo esta diciendo si 
+                                                                                //ClassificationResponse  devuelve un error  y el error es que 
+                                                                                //la IA devuelve codigo 422 que es hay poco contexto para clasificar 
+                && INSUFFICIENT_INFORMATION_CODE.equals(rejected.errorCode())) { //entonces devuelve insufieciente información y lo pone estado pendiente
+            return PendingReason.INSUFFICIENT_INFORMATION;
+        }
         if (!(result instanceof AiResult.Success<ClassificationResponse> success)) {
-            return false;
+            return PendingReason.AI_FAILED;
         }
         ClassificationResponse answer = success.value();
         IncidentType type = toCatalogValue(IncidentType.class, answer.type());
@@ -154,9 +171,9 @@ public class IncidentService {
         //devuelve los datos
         if (type != null && priority != null && area != null) {
             incident.classifyByAi(type, priority, area);
-            return true;
+            return null;
         }
-        return false;
+        return PendingReason.AI_FAILED;
     }
 
     private static AiCatalog catalog() {
@@ -495,6 +512,25 @@ public class IncidentService {
                 incident.getStartedAt(),
                 incident.getClosedAt(),
                 incident.isIndexed());
+    }
+
+    private static IncidentRegistrationResponse toRegistrationResponse(
+            Incident incident, PendingReason pendingReason) {
+        IncidentResponse base = toResponse(incident);
+        return new IncidentRegistrationResponse(
+                base.id(),
+                base.title(),
+                base.description(),
+                base.status(),
+                base.classificationStatus(),
+                base.type(),
+                base.priority(),
+                base.area(),
+                base.createdBy(),
+                base.assignedTo(),
+                base.assignedToName(),
+                base.createdAt(),
+                pendingReason == null ? null : pendingReason.name());
     }
 
     private static IncidentResponse toResponse(Incident incident) {

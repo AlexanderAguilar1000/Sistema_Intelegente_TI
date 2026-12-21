@@ -47,6 +47,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Cuando el supervisor registre un incidente con título y descripción, el sistema deberá solicitar su clasificación (RF-4) y esperar la respuesta hasta el límite de RNF-1 antes de confirmar el registro.
 - Cuando la clasificación llegue a tiempo y sea válida, el sistema deberá guardar el incidente en estado **Registrado** ya clasificado, con fecha de creación y el supervisor que lo creó, y mostrárselo clasificado.
 - Si se supera el límite de espera o la clasificación no es válida, entonces el sistema deberá guardar igualmente el incidente en estado **Registrado**, marcarlo como **pendiente de clasificación** e informar al supervisor en la misma pantalla.
+- Si el incidente queda pendiente porque la IA indicó que el texto no tiene información suficiente, entonces el sistema deberá decírselo al supervisor en esa misma pantalla, para que pueda completar la descripción o clasificarlo a mano; en cualquier otro fallo mostrará el aviso genérico de pendiente. *(enmienda)*
 - Si falta el título o la descripción, entonces el sistema deberá rechazar el registro indicando el campo faltante, sin consultar a la IA.
 - El sistema no deberá perder nunca un incidente por un fallo de la IA.
 
@@ -55,6 +56,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - El sistema deberá aceptar únicamente respuestas cuyos tres valores pertenezcan a los catálogos de RF-5; si alguno no pertenece, deberá descartar la respuesta completa.
 - Cuando la clasificación sea válida, el sistema deberá guardarla junto al incidente y marcarla como "clasificado por IA".
 - Cuando el supervisor pida reintentar la clasificación de un incidente pendiente, el sistema deberá volver a solicitarla con las mismas reglas.
+- Si el título y la descripción no contienen información suficiente para determinar tipo, prioridad y área (por ejemplo, texto sin sentido como "qqqq"), entonces el asistente de IA deberá indicarlo en lugar de elegir valores del catálogo, y el sistema no deberá clasificar el incidente: lo dejará pendiente de clasificación. *(enmienda)*
 - La marca de pendiente de clasificación deberá ser independiente del estado del incidente.
 
 ### RF-5 Catálogos cerrados
@@ -190,6 +192,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Casos similares por debajo del umbral → se descartan y se trata como si no hubiera similares.
 - El propio incidente nunca puede recuperarse como caso similar de sí mismo.
 - Descripción muy corta o ambigua ("no funciona") → la IA puede clasificarla; si no puede, queda pendiente de clasificación.
+- Descripción sin sentido ("qqqq", "asdfasdf") → la IA indica que no hay información suficiente, el incidente se guarda pendiente de clasificación y el aviso de pantalla explica el motivo; el supervisor lo clasifica a mano o completa la descripción.
 - La IA responde al análisis con pasos vacíos o incoherentes → se trata como fallo y el técnico puede reintentar.
 - El técnico pulsa "Analizar con IA" varias veces seguidas → solo se procesa un análisis a la vez.
 - Se intenta resolver un incidente Asignado sin haberlo iniciado → se rechaza (debe pasar por En progreso).
@@ -225,7 +228,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 ## 8. Criterios de finalización
 - Todos los criterios de aceptación de RF-1 a RF-16 se cumplen y tienen pruebas automatizadas que pasan, con la IA simulada según RNF-9 (principio 4 de la constitución).
 - Se demuestra el flujo completo: se selecciona un supervisor → crea un técnico de un área → registra un incidente → queda clasificado → lo asigna a un técnico de esa área → se cambia al usuario técnico, que ve solo sus incidentes y filtra por prioridad → abre el detalle → lo inicia → pulsa "Analizar con IA" → registra la solución → un nuevo incidente parecido recupera ese caso como referencia.
-- Se demuestran los caminos de error de la IA: clasificación fuera de plazo o inválida (pendiente + reintento + clasificación manual), análisis fallido o inválido (mensaje + reintento) e indexación fallida (resuelto sin indexar + reindexación).
+- Se demuestran los caminos de error de la IA: clasificación fuera de plazo o inválida (pendiente + reintento + clasificación manual), descripción sin información suficiente (pendiente con su aviso específico), análisis fallido o inválido (mensaje + reintento) e indexación fallida (resuelto sin indexar + reindexación).
 - Se demuestra que un incidente no puede asignarse a un técnico de otra área ni sin clasificar.
 - Se demuestra que un técnico no puede ver ni actuar sobre incidentes de otro técnico.
 - Se demuestra que el supervisor entra al Panel, ve las alertas y la carga por técnico, y que pulsar un indicador de acción abre el listado ya filtrado y paginado.
