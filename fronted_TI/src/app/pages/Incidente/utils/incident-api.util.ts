@@ -5,6 +5,7 @@ import {
   IncidentDetailApiResponse,
   IncidentStatus,
   IncidentType,
+  PendingReason,
   Priority,
   TechArea,
 } from '../models/incident.model';
@@ -69,7 +70,15 @@ export function toIncident(dto: IncidentApiResponse): Incident {
     createdAt: dto.createdAt,
     assignedToName: dto.assignedToName ?? undefined,
     pendingClassification: dto.classificationStatus === 'PENDING',
+    pendingReason: dto.pendingReason ?? null,
   };
+}
+
+/** Texto del aviso de pendiente según el código del backend; la interfaz no decide el motivo. */
+export function pendingNotice(code: string, reason: PendingReason | null | undefined): string {
+  return reason === 'INSUFFICIENT_INFORMATION'
+    ? `Se ha creado el incidente ${code}. La descripción no tiene detalle suficiente para clasificarlo.`
+    : `Se ha creado el incidente ${code}, pendiente de clasificación.`;
 }
 
 const CLASSIFICATION_SOURCE_LABEL: Record<string, string> = {

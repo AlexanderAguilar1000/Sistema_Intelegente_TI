@@ -219,7 +219,7 @@ Decisión D22 del plan. Nace de la descripción sin sentido ("qqqq"), que hoy la
 - [x] **T-64 · Devolver el motivo cuando el incidente queda pendiente al registrarlo** — RF-3, RF-4
   **Hecho cuando:** la respuesta de `POST /api/incidents` incluye `pendingReason`: `null` si quedó clasificado, `INSUFFICIENT_INFORMATION` si la IA simulada contestó 422 con ese código y `AI_FAILED` si tardó más de 10 s, devolvió 503 o una respuesta inválida; en todos los casos el incidente se guarda como Registrado y pendiente, sin cambiar el esquema; `./mvnw test` con tests de los tres casos y de que el detalle y el listado no cambian.
 
-- [ ] **T-65 · Explicar en el diálogo por qué quedó pendiente** — RF-3
+- [x] **T-65 · Explicar en el diálogo por qué quedó pendiente** — RF-3
   **Hecho cuando:** al registrar un incidente con `pendingReason` `INSUFFICIENT_INFORMATION` el diálogo muestra "La descripción no tiene detalle suficiente para clasificarlo"; con `AI_FAILED` muestra el aviso genérico de pendiente actual; con `null` sigue mostrando que fue clasificado por IA; la interfaz solo traduce el código, sin decidir; `npm test` en verde.
 
 ## Bloque 7 — Cierre

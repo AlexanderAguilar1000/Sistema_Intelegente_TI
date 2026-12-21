@@ -3,6 +3,7 @@ import { Component, HostListener, inject, input, output, signal } from '@angular
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Incident } from '../../models/incident.model';
 import { IncidentService } from '../../services/incident.service';
+import { pendingNotice } from '../../utils/incident-api.util';
 
 @Component({
   selector: 'app-incident-create-dialog',
@@ -13,6 +14,8 @@ import { IncidentService } from '../../services/incident.service';
 })
 export class IncidentCreateDialogComponent {
   private incidents = inject(IncidentService);
+
+  readonly pendingNotice = pendingNotice;
 
   open = input(false);
   closed = output<void>();

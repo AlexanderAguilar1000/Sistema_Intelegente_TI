@@ -19,7 +19,7 @@
           <div class="success" role="status">
             <strong>Incidente registrado correctamente</strong>
             @if (incident.pendingClassification) {
-              <span>Se ha creado el incidente {{ incident.code }}, pendiente de clasificación.</span>
+              <span>{{ pendingNotice(incident.code, incident.pendingReason) }}</span>
             } @else {
               <span>Se ha creado el incidente {{ incident.code }} y fue clasificado por IA.</span>
             }
