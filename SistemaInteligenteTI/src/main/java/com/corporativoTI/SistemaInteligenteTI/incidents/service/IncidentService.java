@@ -402,7 +402,7 @@ public class IncidentService {
         IncidentStatus target = stateMachine.transition(incident.getStatus(), IncidentAction.RESOLVE);
         incident.resolve(solution, target, Instant.now());//llama a este metodo para verificar si cumple con la cantidad minima de caracteres
         auditService.record(id, IncidentEventAction.RESOLVED, activeUser);
-        indexInHistory(incident);
+        // La solución queda PENDING_REVIEW y no se indexa: solo entra al histórico al aprobarla (D23).
         return toDetailResponse(incidentRepository.save(incident));//lo guarda en la base de datos y lo convierte a to detailresponse para que el backend se lo pase a angular . 
     }
 
@@ -511,7 +511,8 @@ public class IncidentService {
                 incident.getAssignedAt(),
                 incident.getStartedAt(),
                 incident.getClosedAt(),
-                incident.isIndexed());
+                incident.isIndexed(),
+                incident.getKnowledgeStatus() == null ? null : incident.getKnowledgeStatus().name());
     }
 
     private static IncidentRegistrationResponse toRegistrationResponse(

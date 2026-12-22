@@ -21,4 +21,5 @@ public record IncidentDetailResponse(
         Instant assignedAt,
         Instant startedAt,
         Instant closedAt,
-        boolean indexed) {}
+        boolean indexed,
+        String knowledgeStatus) {}

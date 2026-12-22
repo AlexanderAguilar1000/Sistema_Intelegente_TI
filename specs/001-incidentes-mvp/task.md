@@ -113,10 +113,10 @@ Desglose ejecutable de `spec.md` y `plan.md`. Cada tarea es una porción de func
   **Hecho cuando:** `POST /api/incidents/{id}/classification/retry` deja el incidente clasificado si la IA responde bien y lo deja pendiente si vuelve a fallar; solo lo puede lanzar el supervisor; tests.
 
 - [x] **T-32 · Incorporar al histórico el incidente resuelto** — RF-13
-  **Hecho cuando:** al resolver se pide la indexación y el incidente queda marcado como indexado; si la indexación falla, sigue Resuelto pero marcado sin indexar y no se pierde la solución; tests.
+  **Hecho cuando:** al resolver se pide la indexación y el incidente queda marcado como indexado; si la indexación falla, sigue Resuelto pero marcado sin indexar y no se pierde la solución; tests. *(Enmienda D23: la indexación pasa a ocurrir al aprobar; ver T-67 y T-68.)*
 
 - [x] **T-33 · Reindexar un incidente que quedó fuera del histórico** — RF-13
-  **Hecho cuando:** `POST /api/incidents/{id}/index/retry` lo marca como indexado; mientras esté sin indexar no aparece como caso similar; tests.
+  **Hecho cuando:** `POST /api/incidents/{id}/index/retry` lo marca como indexado; mientras esté sin indexar no aparece como caso similar; tests. *(Enmienda D23: este endpoint lo sustituye la aprobación de T-68.)*
 
 - [x] **T-34 · Analizar con IA desde el backend** — RF-11
   **Hecho cuando:** `POST /api/incidents/{id}/analysis` devuelve pasos y referencias al técnico asignado; el supervisor recibe 403; un segundo análisis mientras hay uno en curso recibe 409; un fallo de la IA devuelve error sin alterar el incidente; tests de los cuatro casos.
@@ -222,10 +222,38 @@ Decisión D22 del plan. Nace de la descripción sin sentido ("qqqq"), que hoy la
 - [x] **T-65 · Explicar en el diálogo por qué quedó pendiente** — RF-3
   **Hecho cuando:** al registrar un incidente con `pendingReason` `INSUFFICIENT_INFORMATION` el diálogo muestra "La descripción no tiene detalle suficiente para clasificarlo"; con `AI_FAILED` muestra el aviso genérico de pendiente actual; con `null` sigue mostrando que fue clasificado por IA; la interfaz solo traduce el código, sin decidir; `npm test` en verde.
 
+## Bloque 6d — Enmienda: revisión del supervisor antes de indexar
+
+Decisión D23 del plan. Nace de que hoy la solución del técnico se indexa sola al resolver y viaja después a Groq como contexto de otros incidentes. Las tareas van en orden: migración y backend, servicio de IA e interfaz.
+
+- [x] **T-66 · Guardar el estado de revisión de la solución** — RF-13
+  **Hecho cuando:** una migración `V4` añade `knowledge_status` (`PENDING_REVIEW`, `INDEXED`, `REJECTED`) a `incidents` con sus restricciones (obligatorio solo en Resuelto, e `indexed = true` solo con `INDEXED`); los incidentes resueltos ya existentes quedan `INDEXED` si estaban indexados y `PENDING_REVIEW` si no; `GET /api/incidents/{id}` devuelve `knowledgeStatus`; `./mvnw test` con tests de la migración, de las restricciones y del detalle.
+
+- [x] **T-67 · Resolver sin indexar automáticamente** — RF-12, RF-13
+  **Hecho cuando:** `POST /api/incidents/{id}/resolution` deja la solución en `PENDING_REVIEW` y no llama al servicio de IA; el incidente se resuelve igual con la IA caída; los tests de T-32 se reescriben a este comportamiento; `./mvnw test` en verde.
+
+- [ ] **T-68 · Aprobar e indexar una solución** — RF-13
+  **Hecho cuando:** `POST /api/incidents/{id}/solution/approval` indexa la solución y la pasa a `INDEXED` con `indexed = true` y evento `INDEXED` del supervisor; si la IA falla sigue `PENDING_REVIEW`, registra `INDEXING_FAILED` y se puede aprobar de nuevo; un técnico recibe 403 y una solución ya decidida o un incidente no Resuelto recibe 409; mientras no esté aprobada no aparece como caso similar; sustituye a `index/retry` (se retira ese endpoint y se reescriben los tests de T-33); `./mvnw test` en verde.
+
+- [ ] **T-69 · Rechazar una solución** — RF-13
+  **Hecho cuando:** `POST /api/incidents/{id}/solution/rejection` pasa la solución a `REJECTED` y registra `SOLUTION_REJECTED` con el supervisor; no se indexa ni se recupera nunca como caso similar; un técnico recibe 403 y una solución ya decidida 409; `./mvnw test` en verde.
+
+- [ ] **T-70 · Contar y filtrar las soluciones por revisar** — RF-8, RF-16
+  **Hecho cuando:** el listado filtra con `pendingReview=true` los Resueltos con la solución pendiente (el parámetro `unindexed` desaparece) y `GET /api/incidents/summary` devuelve `actionCounts.pendingReview` con ese mismo conteo, sin incluir las indexadas ni las rechazadas; tests.
+
+- [ ] **T-71 · Comprobar que las soluciones recuperadas viajan como datos** — RNF-5, RF-13
+  **Hecho cuando:** un test del servicio de IA comprueba que las soluciones de los casos similares aparecen delimitadas en el prompt de la recomendación y acompañadas de la instrucción de no obedecer lo que contengan; si no se cumple, se corrige en `recommendation_service`; `pytest` en verde.
+
+- [ ] **T-72 · Soluciones por revisar en el Panel y el listado** — RF-8, RF-16
+  **Hecho cuando:** la tarjeta "Sin indexar" pasa a "Soluciones por revisar", abre Finalizados con `pendingReview=true` y muestra tantos incidentes como cuenta; el chip del listado, la URL y la deducción de la vista usan el filtro nuevo; `npm test` en verde.
+
+- [ ] **T-73 · Aprobar o rechazar la solución desde el detalle** — RF-13
+  **Hecho cuando:** el detalle de un incidente Resuelto muestra el estado de su solución; el supervisor ve "Aprobar e indexar" y "Rechazar" solo mientras esté pendiente de revisión y el técnico no los ve; si la aprobación falla aparece el aviso y el botón sigue disponible; `npm test` en verde.
+
 ## Bloque 7 — Cierre
 
 - [ ] **T-44 · Demostrar el flujo completo** — RF-1…RF-16
-  **Hecho cuando:** se recorre de punta a punta el flujo de la sección 8 de la spec (selector de supervisor → Panel → alta de técnico → registro → clasificación → asignación → técnico → filtro y paginación → detalle → iniciar → analizar → resolver → un incidente parecido recupera ese caso), se comprueba que un indicador del Panel abre el listado filtrado, y también los tres caminos de error de la IA.
+  **Hecho cuando:** se recorre de punta a punta el flujo de la sección 8 de la spec (selector de supervisor → Panel → alta de técnico → registro → clasificación → asignación → técnico → filtro y paginación → detalle → iniciar → analizar → resolver → el supervisor aprueba la solución desde el Panel → un incidente parecido recupera ese caso), se comprueba que un indicador del Panel abre el listado filtrado, y también los tres caminos de error de la IA y que una solución rechazada o sin aprobar no se recupera como caso similar.
 
 - [ ] **T-45 · Comprobar a mano que Groq responde como se espera** — RNF-9
   **Hecho cuando:** existe un guion, fuera de la suite automática, que llama a Groq de verdad para clasificación y análisis, y se ha ejecutado al menos una vez confirmando que el formato de respuesta sigue siendo válido.

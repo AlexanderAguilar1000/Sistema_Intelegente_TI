@@ -19,6 +19,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
@@ -93,6 +95,14 @@ public class Incident {
     /** Verdadero cuando el incidente resuelto ya está en el histórico consultable (RF-13). */
     @Column(nullable = false)
     private boolean indexed;
+
+    /**
+     * Revisión de la solución (RF-13, D23): nulo mientras el incidente no esté Resuelto y, una vez
+     * resuelto, siempre informado y coherente con {@code indexed}.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "knowledge_status", length = 20)
+    private KnowledgeStatus knowledgeStatus;
 
     /** Instante del análisis con IA en curso; nulo si no hay ninguno (RF-11, D9). */
     @Column(name = "analysis_started_at")
@@ -174,6 +184,30 @@ public class Incident {
         this.solution = solution;
         this.closedAt = now;
         this.status = newStatus;
+        this.knowledgeStatus = KnowledgeStatus.PENDING_REVIEW; // la solución nace por revisar (D23)
+    }
+
+    /**
+     * Mantiene {@code indexed} y {@code knowledgeStatus} coherentes, como exige la base de datos
+     * (RF-13). Transitorio: T-67 y T-68 sustituyen la indexación automática por la aprobación del
+     * supervisor y esta sincronización dejará de hacer falta.
+     */
+    public void setIndexed(boolean indexed) {
+        this.indexed = indexed;
+        if (indexed) {
+            this.knowledgeStatus = KnowledgeStatus.INDEXED;
+        } else if (knowledgeStatus == KnowledgeStatus.INDEXED) {
+            this.knowledgeStatus = KnowledgeStatus.PENDING_REVIEW;
+        }
+    }
+
+    /** Completa el estado de revisión de un incidente Resuelto que llega sin él (RF-13). */
+    @PrePersist
+    @PreUpdate
+    void ensureKnowledgeStatusMatchesStatus() {
+        if (status == IncidentStatus.RESOLVED && knowledgeStatus == null) {
+            knowledgeStatus = indexed ? KnowledgeStatus.INDEXED : KnowledgeStatus.PENDING_REVIEW;
+        }
     }
 
     /**

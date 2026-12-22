@@ -2,7 +2,7 @@ package com.corporativoTI.SistemaInteligenteTI.audit.model;
 
 /**
  * Acciones que dejan traza en {@code incident_events} (RNF-6). Debe coincidir con la restricción
- * {@code incident_events_action_valid} de la migración V1.
+ * {@code incident_events_action_valid} (migraciones V1 y V4).
  */
 public enum IncidentEventAction {
     CREATED,
@@ -19,5 +19,6 @@ public enum IncidentEventAction {
     RESOLVED,
     CLOSED_WITHOUT_SOLUTION,
     INDEXED,
-    INDEXING_FAILED
+    INDEXING_FAILED,
+    SOLUTION_REJECTED
 }

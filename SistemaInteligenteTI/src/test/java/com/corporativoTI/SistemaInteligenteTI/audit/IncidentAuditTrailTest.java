@@ -139,10 +139,8 @@ class IncidentAuditTrailTest {
                         IncidentEventAction.ASSIGNED,
                         IncidentEventAction.REASSIGNED,
                         IncidentEventAction.STARTED,
-                        IncidentEventAction.RESOLVED,
-                        // La indexación (T-32) la hace el sistema; la IA simulada no responde.
-                        IncidentEventAction.INDEXING_FAILED);
-        assertThat(events.get(6).getPerformedBy()).isNull();
+                        // Resolver ya no indexa (T-67): la indexación llega al aprobar (T-68).
+                        IncidentEventAction.RESOLVED);
         assertThat(events.subList(0, 6)).extracting(event -> event.getPerformedBy().getId())
                 .containsExactly(
                         supervisor.getId(),

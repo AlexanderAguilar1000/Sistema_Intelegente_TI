@@ -2,17 +2,13 @@ package com.corporativoTI.SistemaInteligenteTI.incidents.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.corporativoTI.SistemaInteligenteTI.ai.client.AiClient;
-import com.corporativoTI.SistemaInteligenteTI.ai.dto.EmbeddingRequest;
-import com.corporativoTI.SistemaInteligenteTI.ai.dto.EmbeddingResponse;
-import com.corporativoTI.SistemaInteligenteTI.ai.model.AiResult;
 import com.corporativoTI.SistemaInteligenteTI.audit.model.IncidentEvent;
 import com.corporativoTI.SistemaInteligenteTI.audit.model.IncidentEventAction;
 import com.corporativoTI.SistemaInteligenteTI.audit.repository.IncidentEventRepository;
@@ -22,6 +18,7 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.KnowledgeStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
@@ -30,7 +27,6 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,9 +37,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * RF-13 (T-32): al resolver se pide la indexación y el incidente queda marcado como indexado; si
- * la indexación falla, sigue Resuelto pero sin indexar y no se pierde la solución (RNF-8). El
- * cliente de IA está simulado (RNF-9).
+ * RF-12, RF-13 (T-67, reescribe T-32): al resolver, la solución queda {@code PENDING_REVIEW} y el
+ * backend no llama al servicio de IA; el incidente se resuelve igual con la IA caída (RNF-8). La
+ * indexación ocurre solo cuando el supervisor aprueba (T-68). El cliente de IA está simulado
+ * (RNF-9).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -103,91 +100,43 @@ class IncidentResolutionIndexingTest {
     }
 
     @Test
-    void marksTheResolvedIncidentAsIndexedWhenTheAiIndexesIt() throws Exception {
-        when(aiClient.index(any()))
-                .thenReturn(new AiResult.Success<>(new EmbeddingResponse(true, "modelo-simulado", 384)));
-
-        resolve().andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
-
-        Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
-        assertThat(saved.getStatus()).isEqualTo(IncidentStatus.RESOLVED);
-        assertThat(saved.isIndexed()).isTrue();
-        assertThat(actions()).containsExactly(IncidentEventAction.RESOLVED, IncidentEventAction.INDEXED);
-    }
-
-    @Test
-    void sendsTitleDescriptionSolutionTypeAndAreaToTheAi() throws Exception {
-        when(aiClient.index(any()))
-                .thenReturn(new AiResult.Success<>(new EmbeddingResponse(true, "modelo-simulado", 384)));
-
-        resolve().andExpect(status().isOk());
-
-        ArgumentCaptor<EmbeddingRequest> captor = ArgumentCaptor.forClass(EmbeddingRequest.class);
-        verify(aiClient).index(captor.capture());
-        EmbeddingRequest sent = captor.getValue();
-        assertThat(sent.incidentId()).isEqualTo(incident.getId());
-        assertThat(sent.title()).isEqualTo("T32 en progreso");
-        assertThat(sent.description()).isEqualTo("Descripción");
-        assertThat(sent.solution()).isEqualTo(SOLUTION);
-        assertThat(sent.type()).isEqualTo("BUG");
-        assertThat(sent.area()).isEqualTo("APPLICATIONS");
-    }
-
-    @Test
-    void staysResolvedWithTheSolutionButUnindexedWhenTheIndexingFails() throws Exception {
-        when(aiClient.index(any())).thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"));
-
+    void leavesTheSolutionPendingReviewAndDoesNotCallTheAi() throws Exception {
         resolve()
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RESOLVED"))
-                .andExpect(jsonPath("$.solution").value(SOLUTION));
+                .andExpect(jsonPath("$.knowledgeStatus").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.indexed").value(false));
 
         Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
         assertThat(saved.getStatus()).isEqualTo(IncidentStatus.RESOLVED);
-        assertThat(saved.getSolution()).isEqualTo(SOLUTION);
-        assertThat(saved.getClosedAt()).isNotNull();
+        assertThat(saved.getKnowledgeStatus()).isEqualTo(KnowledgeStatus.PENDING_REVIEW);
         assertThat(saved.isIndexed()).isFalse();
-        assertThat(actions())
-                .containsExactly(IncidentEventAction.RESOLVED, IncidentEventAction.INDEXING_FAILED);
+        assertThat(saved.getSolution()).isEqualTo(SOLUTION);
+        verifyNoInteractions(aiClient);
     }
 
     @Test
-    void staysResolvedButUnindexedWhenTheAiRejectsOrDoesNotConfirm() throws Exception {
-        when(aiClient.index(any()))
-                .thenReturn(new AiResult.Rejected<>("AI_REJECTED", "rechazado"));
+    void recordsOnlyTheResolvedEvent() throws Exception {
+        resolve().andExpect(status().isOk());
+
+        assertThat(actions()).containsExactly(IncidentEventAction.RESOLVED);
+    }
+
+    @Test
+    void resolvesNormallyEvenWhenTheAiIsDown() throws Exception {
+        when(aiClient.index(any())).thenThrow(new IllegalStateException("IA caída"));
 
         resolve().andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
 
-        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().isIndexed()).isFalse();
-
-        // Respuesta 200 sin confirmación de indexado: tampoco se marca.
-        Incident other = new Incident();
-        other.setTitle("T32 otro");
-        other.setDescription("Descripción");
-        other.setStatus(IncidentStatus.IN_PROGRESS);
-        other.setClassificationStatus(ClassificationStatus.AI_CLASSIFIED);
-        other.setType(IncidentType.BUG);
-        other.setPriority(Priority.HIGH);
-        other.setArea(Area.APPLICATIONS);
-        other.setCreatedBy(incident.getCreatedBy());
-        other.setAssignedTo(technician);
-        other.setCreatedAt(Instant.now());
-        other = incidentRepository.saveAndFlush(other);
-        when(aiClient.index(any()))
-                .thenReturn(new AiResult.Success<>(new EmbeddingResponse(false, "modelo-simulado", 384)));
-
-        mockMvc.perform(
-                        post("/api/incidents/{id}/resolution", other.getId())
-                                .header(USER_HEADER, technician.getId())
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"solution\": \"" + SOLUTION + "\"}"))
-                .andExpect(status().isOk());
-
-        assertThat(incidentRepository.findById(other.getId()).orElseThrow().isIndexed()).isFalse();
+        Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(saved.getClosedAt()).isNotNull();
+        assertThat(saved.getKnowledgeStatus()).isEqualTo(KnowledgeStatus.PENDING_REVIEW);
+        assertThat(actions()).containsExactly(IncidentEventAction.RESOLVED);
     }
 
     @Test
-    void doesNotIndexWhenTheSolutionIsTooShort() throws Exception {
+    void doesNotCallTheAiWhenTheSolutionIsTooShort() throws Exception {
         mockMvc.perform(
                         post("/api/incidents/{id}/resolution", incident.getId())
                                 .header(USER_HEADER, technician.getId())
@@ -195,7 +144,8 @@ class IncidentResolutionIndexingTest {
                                 .content("{\"solution\": \"corta\"}"))
                 .andExpect(status().isUnprocessableEntity());
 
-        verify(aiClient, never()).index(any());
-        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().isIndexed()).isFalse();
+        verifyNoInteractions(aiClient);
+        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().getKnowledgeStatus())
+                .isNull();
     }
 }

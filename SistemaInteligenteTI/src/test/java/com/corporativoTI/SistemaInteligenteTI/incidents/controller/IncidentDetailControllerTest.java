@@ -13,6 +13,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStat
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClosureReason;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.KnowledgeStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
@@ -154,6 +155,33 @@ class IncidentDetailControllerTest {
                 .andExpect(jsonPath("$.startedAt").isNotEmpty())
                 .andExpect(jsonPath("$.closedAt").isNotEmpty())
                 .andExpect(jsonPath("$.closureReason").value(nullValue()));
+    }
+
+    @Test
+    void resolvedIncidentShowsItsKnowledgeStatus() throws Exception {
+        for (KnowledgeStatus knowledge : KnowledgeStatus.values()) {
+            Incident incident =
+                    baseIncident("T66 " + knowledge, IncidentStatus.RESOLVED, technicianA);
+            incident.setSolution(SOLUTION);
+            incident.setClosedAt(Instant.now());
+            incident.setKnowledgeStatus(knowledge);
+            incident.setIndexed(knowledge == KnowledgeStatus.INDEXED);
+            incident = incidentRepository.save(incident);
+
+            detailAs(supervisor, incident.getId())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.knowledgeStatus").value(knowledge.name()));
+        }
+    }
+
+    @Test
+    void nonResolvedIncidentHasNoKnowledgeStatus() throws Exception {
+        Incident incident =
+                incidentRepository.save(baseIncident("T66 activo", IncidentStatus.ASSIGNED, technicianA));
+
+        detailAs(supervisor, incident.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.knowledgeStatus").value(nullValue()));
     }
 
     @Test

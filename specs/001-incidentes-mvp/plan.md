@@ -14,13 +14,13 @@ Implementa `spec.md` de esta misma carpeta. Toda decisión aquí se somete a `do
 
 ## 1. Estructura de módulos
 
-### 1.1 Frontend Angular (`frontend/`) — RF-1, RF-2, RF-6…RF-12, RF-14…RF-16
+### 1.1 Frontend Angular (`frontend/`) — RF-1, RF-2, RF-6…RF-16
 Solo presentación: ningún cálculo de estado ni regla de negocio; habilita o deshabilita acciones según lo que devuelve el backend. Tampoco cuenta, filtra ni ordena la lista recibida: indicadores, filtros y orden los resuelve el backend (RF-8, RF-15).
 - `core/` — interceptor que añade el usuario activo a cada petición, manejo de errores, guardas de ruta según el rol del usuario activo (RF-1), servicio de configuración.
 - `user-switcher/` — selector del usuario activo a partir de la lista que devuelve el backend (RF-1).
 - `technicians/` — alta de técnico con selector de área (RF-2).
-- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (vista, prioridad, estado, pendientes, sin asignar, sin indexar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Pestañas Activos (por defecto), Finalizados y Todos (decisión D20). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
-- `incidents/detail/` — detalle, acciones de iniciar, analizar, resolver y cerrar sin solución (RF-9, RF-10, RF-11, RF-12, RF-14).
+- `incidents/list/` — listado paginado con paginador, filtros que se envían al backend como parámetros de consulta (vista, prioridad, estado, pendientes, sin asignar, por revisar, abiertos, búsqueda) y aviso de lista vacía (RF-8). Pestañas Activos (por defecto), Finalizados y Todos (decisión D20). Los filtros se reflejan en la URL para que el Panel pueda abrir el listado ya filtrado. Indicadores de volumen recibidos del backend (RF-15).
+- `incidents/detail/` — detalle, acciones de iniciar, analizar, resolver y cerrar sin solución y, solo para el supervisor y solo con la solución pendiente de revisión, los botones "Aprobar e indexar" y "Rechazar" (RF-9, RF-10, RF-11, RF-12, RF-13, RF-14).
 - `incidents/create/` — formulario de registro con aviso de no escribir contraseñas (RF-3, RNF-4). Si el incidente queda pendiente, muestra el aviso específico de información insuficiente o el genérico, según el motivo que devuelve el backend; el texto lo compone la interfaz a partir del código, sin decidir nada.
 - `incidents/classification/` — corrección manual y reintento de clasificación (RF-4, RF-6).
 - `incidents/assignment/` — asignación y reasignación con lista de técnicos del área (RF-7).
@@ -32,7 +32,7 @@ Capas por módulo: `controller` (entrada/salida REST) → `dto` (contratos de pe
 - `users` — lista de usuarios para el selector, resolución del usuario activo a partir de la cabecera `X-User-Id`, comprobación de rol antes de cada caso de uso, alta de técnicos con área obligatoria y consulta de técnicos por área (RF-1, RF-2, RF-7). Sin framework de seguridad: es una comprobación de dominio, no autenticación.
 - `catalog` — enums de tipo, prioridad y área en `model`; controlador y DTO de `GET /api/catalogs` en `controller`/`dto`; fuente de verdad de los catálogos (RF-5).
 - `incidents.model` — entidad `Incident`, `IncidentStateMachine` con las transiciones de la sección 4, reglas de pertenencia de área, longitud mínima de solución (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14).
-- `incidents.service` — casos de uso: registrar, reclasificar, corregir, asignar, listar paginado y filtrado, iniciar, analizar, resolver, cerrar, reindexar (RF-3, RF-4, RF-6…RF-14).
+- `incidents.service` — casos de uso: registrar, reclasificar, corregir, asignar, listar paginado y filtrado, iniciar, analizar, resolver, cerrar, aprobar o rechazar la solución (RF-3, RF-4, RF-6…RF-14).
 - `incidents.service` (indicadores) — `IncidentKpiService` calcula los indicadores de volumen según el rol del usuario activo (RF-15) y `IncidentSummaryService` el resumen del Panel: conteos de acción, alertas con su motivo y horas de espera, carga por técnico y distribución por prioridad (RF-16). Los conteos se hacen con consultas de agregación en `incidents.repository`, no cargando la tabla en memoria; la hora de referencia sale de un `Clock` inyectado para poder fijarla en los tests.
 - `incidents.model` (umbrales) — `WaitThresholds` con las horas por prioridad, leídas de `application.properties` (`incidents.wait-thresholds.high=4h`, `medium=24h`, `low=72h`) mediante `@ConfigurationProperties` (RF-16).
 - `incidents.controller` — controladores REST (sección 3.1).
@@ -59,6 +59,8 @@ Un único historial Flyway, ejecutado por Spring Boot al arrancar. `V1__initial_
 
 Las enmiendas RF-8 (paginación), RF-15 y RF-16 **no cambian el esquema**: usan columnas que ya existen (`status`, `priority`, `classification_status`, `assigned_to`, `indexed`, `created_at`, `assigned_at`, `closed_at`). Solo se añadiría una migración con un índice sobre `created_at` si el orden del listado se volviera lento con datos reales.
 
+La enmienda de revisión de soluciones (RF-13, decisión D23) **sí cambia el esquema**: la migración `V4__solution_review.sql` añade la columna `knowledge_status` a `incidents`, convierte los incidentes ya resueltos (los indexados pasan a `INDEXED` y el resto de resueltos a `PENDING_REVIEW`), añade las restricciones de la sección 2 y amplía la lista de acciones de `incident_events` si esa columna tiene restricción.
+
 ## 2. Modelo de datos y relaciones
 
 ### users — RF-1, RF-2
@@ -66,18 +68,20 @@ Las enmiendas RF-8 (paginación), RF-15 y RF-16 **no cambian el esquema**: usan 
 Restricción: `role = 'TECHNICIAN'` exige `area NOT NULL`; `role = 'SUPERVISOR'` exige `area NULL` (RF-2).
 
 ### incidents — RF-3…RF-14
-`id` PK · `title` VARCHAR(150) · `description` TEXT · `status` (REGISTERED, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED_WITHOUT_SOLUTION) · `classification_status` (PENDING, AI_CLASSIFIED, MANUALLY_CORRECTED) · `type` (BUG, PERFORMANCE, ACCESS, HARDWARE, NETWORK, CONFIGURATION) · `priority` (HIGH, MEDIUM, LOW) · `area` (INFRASTRUCTURE, APPLICATIONS, DATABASE, SECURITY, USER_SUPPORT) · `created_by` FK users · `assigned_to` FK users nulo · `solution` TEXT nulo · `closure_reason` (DUPLICATE, NOT_REPRODUCIBLE, DISCARDED) nulo · `indexed` BOOLEAN · `analysis_started_at` nulo · `created_at`, `assigned_at`, `started_at`, `closed_at` · `version` para bloqueo optimista.
+`id` PK · `title` VARCHAR(150) · `description` TEXT · `status` (REGISTERED, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED_WITHOUT_SOLUTION) · `classification_status` (PENDING, AI_CLASSIFIED, MANUALLY_CORRECTED) · `type` (BUG, PERFORMANCE, ACCESS, HARDWARE, NETWORK, CONFIGURATION) · `priority` (HIGH, MEDIUM, LOW) · `area` (INFRASTRUCTURE, APPLICATIONS, DATABASE, SECURITY, USER_SUPPORT) · `created_by` FK users · `assigned_to` FK users nulo · `solution` TEXT nulo · `closure_reason` (DUPLICATE, NOT_REPRODUCIBLE, DISCARDED) nulo · `indexed` BOOLEAN (se conserva, siempre coherente con `knowledge_status`) · `knowledge_status` (PENDING_REVIEW, INDEXED, REJECTED; nulo mientras el incidente no esté Resuelto) · `analysis_started_at` nulo · `created_at`, `assigned_at`, `started_at`, `closed_at` · `version` para bloqueo optimista.
 
 Restricciones que hacen cumplir la spec en la propia base de datos:
 - `classification_status = 'PENDING'` ⇒ `type`, `priority` y `area` nulos; en caso contrario, los tres no nulos (RF-4, RF-8).
 - `status IN ('ASSIGNED','IN_PROGRESS')` ⇒ `assigned_to` no nulo; `status = 'REGISTERED'` ⇒ `assigned_to` nulo (RF-7, RF-6).
 - `status = 'RESOLVED'` ⇒ `solution` no nula con al menos 30 caracteres y `closed_at` no nulo (RF-12).
 - `status = 'CLOSED_WITHOUT_SOLUTION'` ⇒ `closure_reason` no nulo y `closed_at` no nulo (RF-14).
+- `status = 'RESOLVED'` ⇒ `knowledge_status` no nulo; en cualquier otro estado, nulo (RF-13).
+- `indexed = true` ⇔ `knowledge_status = 'INDEXED'` (RF-13).
 
-Índices: `status`, `priority`, `area`, `assigned_to`, `classification_status` (RF-8).
+Índices: `status`, `priority`, `area`, `assigned_to`, `classification_status`, `knowledge_status` (RF-8, RF-13).
 
 ### incident_events — RNF-6
-`id` PK · `incident_id` FK incidents · `action` (CREATED, AI_CLASSIFIED, CLASSIFICATION_FAILED, CLASSIFICATION_RETRIED, MANUALLY_CLASSIFIED, ASSIGNED, REASSIGNED, UNASSIGNED_BY_AREA_CHANGE, STARTED, ANALYSIS_REQUESTED, ANALYSIS_FAILED, RESOLVED, CLOSED_WITHOUT_SOLUTION, INDEXED, INDEXING_FAILED) · `performed_by` FK users nulo cuando actúa el sistema · `performed_at` · `detail` JSONB nulo.
+`id` PK · `incident_id` FK incidents · `action` (CREATED, AI_CLASSIFIED, CLASSIFICATION_FAILED, CLASSIFICATION_RETRIED, MANUALLY_CLASSIFIED, ASSIGNED, REASSIGNED, UNASSIGNED_BY_AREA_CHANGE, STARTED, ANALYSIS_REQUESTED, ANALYSIS_FAILED, RESOLVED, CLOSED_WITHOUT_SOLUTION, INDEXED, INDEXING_FAILED, SOLUTION_REJECTED) · `performed_by` FK users nulo cuando actúa el sistema · `performed_at` · `detail` JSONB nulo.
 
 ### incident_embeddings — RF-11, RF-13
 `incident_id` PK y FK a incidents en cascada · `embedding` vector(384) · `model_name` · `indexed_at`. Índice HNSW con distancia coseno. Solo el servicio Python lee y escribe esta tabla.
@@ -98,7 +102,7 @@ Restricciones que hacen cumplir la spec en la propia base de datos:
 | `GET /api/technicians?area=` | RF-7 |
 | `GET /api/catalogs` | RF-5 |
 | `POST /api/incidents` | RF-3, RF-4 |
-| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&unindexed=&open=&q=&view=` (paginado) | RF-8 |
+| `GET /api/incidents?page=&size=&priority=&status=&classification=&unassigned=&pendingReview=&open=&q=&view=` (paginado) | RF-8 |
 | `GET /api/incidents/kpis` (indicadores de volumen según el rol) | RF-15 |
 | `GET /api/incidents/summary` (resumen del Panel, solo supervisor) | RF-16 |
 | `GET /api/incidents/{id}` | RF-9 |
@@ -109,13 +113,14 @@ Restricciones que hacen cumplir la spec en la propia base de datos:
 | `POST /api/incidents/{id}/analysis` | RF-11 |
 | `POST /api/incidents/{id}/resolution` | RF-12 |
 | `POST /api/incidents/{id}/closure` | RF-14 |
-| `POST /api/incidents/{id}/index/retry` | RF-13 |
+| `POST /api/incidents/{id}/solution/approval` (aprobar e indexar, solo supervisor) | RF-13 |
+| `POST /api/incidents/{id}/solution/rejection` (rechazar, solo supervisor) | RF-13 |
 
 Toda petición que actúe sobre incidentes lleva la cabecera `X-User-Id` con el usuario activo (RF-1).
 
 Errores homogéneos: `{ "errorCode": "...", "message": "<en español>" }`. 400 si falta o no existe el usuario activo, 403 cuando el rol no permite la acción o el incidente no es del técnico (RF-1, RF-9, RF-16), 409 para transición inválida o conflicto de versión (RF-7, RF-10, RF-12), 422 para validación (RF-3, RF-12, RF-14) y para parámetros de listado inválidos, como `size` fuera de 1…100 o una página negativa (RF-8).
 
-**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden por defecto es `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable; la única excepción es la del técnico en la vista Activos (ver más abajo). `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `unindexed=true` los Resueltos sin indexar, `open=true` los que no están Resueltos ni Cerrados (la misma regla de "abierto" que usan los indicadores) y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
+**Listado paginado — RF-8.** `page` empieza en 0 (por defecto 0) y `size` vale 20 por defecto, con máximo 100. El orden por defecto es `created_at` descendente y, en caso de empate, `id` descendente, para que la paginación sea estable; la única excepción es la del técnico en la vista Activos (ver más abajo). `classification=PENDING` filtra los pendientes, `unassigned=true` los Registrados ya clasificados, `pendingReview=true` los Resueltos con la solución pendiente de revisión (sustituye al antiguo `unindexed`, decisión D23), `open=true` los que no están Resueltos ni Cerrados (la misma regla de "abierto" que usan los indicadores) y `q` busca sin distinguir mayúsculas en el título o el código. La respuesta conserva los campos actuales y añade los de paginación:
 ```json
 { "incidents": [ { "id": 42, "code": "INC-0042", "...": "..." } ],
   "empty": false, "message": null,
@@ -127,9 +132,11 @@ Una página fuera de rango devuelve `incidents: []`, `empty: true` y los totales
 
 **Vistas del listado — RF-8.** `view` admite `ACTIVE` (Registrado, Asignado, En progreso), `FINISHED` (Resuelto, Cerrado sin solución) y `ALL`. Si falta, la API no filtra por vista (equivale a `ALL`), y un valor distinto devuelve 422. Se combina con los demás filtros antes de paginar; una combinación contradictoria (`view=ACTIVE&status=RESOLVED`) devuelve una lista vacía. `open=true` se conserva porque lo usa el indicador "Alta prioridad" del Panel.
 
-La interfaz pide `view=ACTIVE` cuando no se indica otra. Si la URL trae filtros sin `view`, elige la vista que contiene sus resultados: `FINISHED` para `unindexed=true` o `status` `RESOLVED` o `CLOSED_WITHOUT_SOLUTION`, y `ACTIVE` en el resto. Así los enlaces del Panel abren la pestaña correcta. En la URL de la pantalla se omite `view` cuando coincide con la que se deduciría, pero a la API se envía siempre.
+La interfaz pide `view=ACTIVE` cuando no se indica otra. Si la URL trae filtros sin `view`, elige la vista que contiene sus resultados: `FINISHED` para `pendingReview=true` o `status` `RESOLVED` o `CLOSED_WITHOUT_SOLUTION`, y `ACTIVE` en el resto. Así los enlaces del Panel abren la pestaña correcta. En la URL de la pantalla se omite `view` cuando coincide con la que se deduciría, pero a la API se envía siempre.
 
 **Orden del técnico — RF-8.** Cuando el usuario activo es técnico y `view=ACTIVE`, el orden es prioridad (`HIGH`, `MEDIUM`, `LOW`, y al final sin prioridad), después `created_at` ascendente y después `id` ascendente. La prioridad se guarda como texto, así que el orden se expresa de forma explícita (`CASE`) y no alfabética.
+
+**Revisión de la solución — RF-13.** Al resolver, el incidente queda con `knowledge_status = PENDING_REVIEW` y el backend **no** llama al servicio de IA. `POST .../solution/approval` (solo supervisor) pide la indexación al servicio de IA: si responde bien pasa a `INDEXED`, pone `indexed = true` y registra el evento `INDEXED` con el supervisor; si la IA falla, sigue en `PENDING_REVIEW`, registra `INDEXING_FAILED` y devuelve el incidente sin cambios para poder aprobar de nuevo (la operación es idempotente). `POST .../solution/rejection` (solo supervisor) pasa a `REJECTED` y registra `SOLUTION_REJECTED`. Ambas devuelven 403 a un técnico y 409 si el incidente no está Resuelto o su solución ya no está pendiente de revisión. El detalle del incidente incluye `knowledgeStatus`; el listado no.
 
 **Indicadores de volumen — RF-15.** `GET /api/incidents/kpis` responde según el rol del usuario activo:
 ```json
@@ -143,7 +150,7 @@ técnico    { "role": "TECHNICIAN", "toStart": 2, "inProgress": 3, "resolvedThis
 **Resumen del Panel — RF-16.** `GET /api/incidents/summary`, 403 para técnicos:
 ```json
 { "generatedAt": "2026-11-24T10:15:00Z",
-  "actionCounts": { "unassigned": 4, "highPriorityOpen": 2, "pendingClassification": 1, "unindexed": 1 },
+  "actionCounts": { "unassigned": 4, "highPriorityOpen": 2, "pendingClassification": 1, "pendingReview": 1 },
   "attention": { "total": 7, "items": [
       { "id": 42, "code": "INC-0042", "title": "Reporte no carga", "priority": "HIGH",
         "reason": "UNASSIGNED", "waitingHours": 5 },
@@ -195,7 +202,7 @@ petición  { "incident_id": 42, "title": "...", "description": "...", "solution"
 200       { "indexed": true, "model": "...", "dimensions": 384 }
 503       { "error_code": "AI_UNAVAILABLE", "detail": "..." }
 ```
-Idempotente: reescribe la fila si ya existe, así el reintento del supervisor es seguro. Si falla, Spring Boot deja `indexed = false` y el incidente sigue Resuelto (RF-13, RNF-8).
+Idempotente: reescribe la fila si ya existe, así aprobar de nuevo tras un fallo es seguro. Spring Boot solo llama a este endpoint cuando el supervisor aprueba la solución; si falla, el incidente sigue Resuelto y pendiente de revisión (RF-13, RNF-8).
 
 **d) `GET /ai/v1/health`** — comprobación de arranque.
 
@@ -205,17 +212,20 @@ Idempotente: reescribe la fila si ya existe, así el reintento del supervisor es
 - Cabecera `X-Service-Token` con clave compartida por variable de entorno; la clave de Groq vive solo en el servicio Python (RNF-3).
 - El servicio Python jamás recibe datos de cuentas de usuario (RNF-4) y delimita el texto recibido como dato (RNF-5).
 
-## 4. Máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14)
+## 4. Máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-13, RF-14)
 ```
 REGISTERED --asignar(técnico del área, incidente clasificado)--> ASSIGNED
 ASSIGNED --iniciar(técnico asignado)--> IN_PROGRESS
 ASSIGNED|IN_PROGRESS --reasignar(supervisor)--> ASSIGNED
 ASSIGNED|IN_PROGRESS --cambio de área que excluye al técnico--> REGISTERED (sin técnico)
-IN_PROGRESS --resolver(solución >= 30 caracteres)--> RESOLVED --> indexación (RF-13)
+IN_PROGRESS --resolver(solución >= 30 caracteres)--> RESOLVED (solución PENDING_REVIEW, sin indexar)
 ASSIGNED|IN_PROGRESS --cerrar sin solución(motivo)--> CLOSED_WITHOUT_SOLUTION
 RESOLVED y CLOSED_WITHOUT_SOLUTION son finales.
+solución de RESOLVED: PENDING_REVIEW --aprobar(supervisor, indexación correcta)--> INDEXED
+solución de RESOLVED: PENDING_REVIEW --rechazar(supervisor)--> REJECTED
+INDEXED y REJECTED son finales (RF-13).
 ```
-Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (principio 3).
+Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (principio 3). La revisión de la solución es un estado propio (`knowledge_status`), no un estado del incidente, y sus transiciones las valida la misma máquina.
 
 ## 5. Decisiones técnicas justificadas
 
@@ -243,14 +253,15 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 | D20 | **Vistas del listado como parámetro `view`** resuelto en el backend, con `ACTIVE` por defecto solo en la interfaz (RF-8) | Los estados que forman cada vista se deciden en un único sitio, la paginación y los totales salen bien y la API sigue siendo compatible con quien no envía `view` | Filtrar en Angular: solo afectaría a la página visible. Permitir varios valores en `status`: deja en la interfaz la regla de qué es "finalizado" |
 | D21 | **Orden del técnico** por prioridad y antigüedad calculado en la consulta, solo en la vista Activos (RF-8) | Lo urgente y antiguo queda primero sin cambiar el esquema ni el listado del supervisor | Ordenar en Angular: solo ordenaría la página visible. Columna numérica de prioridad: exigiría una migración |
 | D22 | **La IA puede declarar información insuficiente** mediante `sufficient_information` en el JSON de Groq, y el servicio Python lo traduce al error 422 `INSUFFICIENT_INFORMATION`; el backend lo trata como cualquier clasificación rechazada (incidente pendiente) y solo añade el motivo en la respuesta del registro (RF-3, RF-4) | Hoy el modelo está obligado a elegir valores del catálogo, así que ante texto sin sentido ("qqqq") inventa una clasificación válida que nadie revisa. Reutiliza el camino de "pendiente" que ya existe y no cambia el esquema ni añade dependencias | Longitud mínima o detección de texto sin sentido con expresiones regulares en el backend: no detecta cadenas largas sin significado y falla con acentos, siglas e idiomas (la longitud mínima y máxima se trata aparte, duda abierta de la spec). Guardar el motivo en base de datos: exigiría migración para un dato que solo se muestra una vez |
+| D23 | **Revisión del supervisor antes de indexar**: al resolver, la solución queda en `knowledge_status = PENDING_REVIEW` y solo entra al histórico (índice vectorial) cuando el supervisor la aprueba; también puede rechazarla (RF-13, RF-16) | Lo que escribe el técnico viaja luego a Groq como contexto de otros incidentes: sin revisión, una solución errónea o malintencionada contaminaría las recomendaciones. Con tres estados el supervisor puede rechazar, el Panel cuenta solo lo pendiente y un fallo de indexación se resuelve volviendo a aprobar | Seguir indexando al resolver: sin control de calidad. Reutilizar solo `indexed`: no permite rechazar, así que las soluciones descartadas se acumularían para siempre en la lista de revisión, y mezcla "sin revisar" con "falló la indexación". Un estado propio para el fallo de indexación: innecesario, ya queda en la auditoría |
 
 ## 6. Estrategia de test
 
 **Backend — `./mvnw test`**
 1. Dominio, sin infraestructura: todas las transiciones válidas e inválidas de la máquina de estados (RF-3, RF-7, RF-10, RF-12, RF-14); pertenencia de área en la asignación (RF-7); longitud mínima de solución (RF-12); reglas de corrección manual y retirada de asignación por cambio de área (RF-6).
-2. Servicios con **cliente de IA simulado** (RNF-9): plazo agotado ⇒ incidente pendiente (RF-3, RNF-1); `INSUFFICIENT_INFORMATION` ⇒ pendiente con `pendingReason` correspondiente y cualquier otro fallo ⇒ `AI_FAILED`, sin perder el incidente (RF-3, RF-4); clasificación fuera de catálogo ⇒ pendiente (RF-4); reintento exitoso ⇒ clasificado (RF-4); indexación fallida ⇒ `indexed = false` y el incidente sigue Resuelto (RF-13, RNF-8); segundo análisis rechazado mientras hay uno en curso (RF-11).
-3. Web con MockMvc, sobre el usuario activo de la cabecera: petición sin `X-User-Id` ⇒ 400 (RF-1); matriz de rol y endpoint (RF-1); técnico que abre un incidente ajeno ⇒ 403 (RF-9); supervisor que intenta analizar ⇒ 403 (RF-11); asignación a técnico de otra área ⇒ 409 con motivo (RF-7).
-4. Persistencia contra PostgreSQL real: migraciones aplicadas, restricciones que rechazan estados imposibles (RF-4, RF-7, RF-12, RF-14), filtros del listado por rol y prioridad y exclusión de pendientes (RF-8), conflicto de versión en asignación concurrente (casos límite).
+2. Servicios con **cliente de IA simulado** (RNF-9): plazo agotado ⇒ incidente pendiente (RF-3, RNF-1); `INSUFFICIENT_INFORMATION` ⇒ pendiente con `pendingReason` correspondiente y cualquier otro fallo ⇒ `AI_FAILED`, sin perder el incidente (RF-3, RF-4); clasificación fuera de catálogo ⇒ pendiente (RF-4); reintento exitoso ⇒ clasificado (RF-4); resolver ⇒ solución `PENDING_REVIEW` sin llamar a la IA; aprobar ⇒ `INDEXED` e `indexed = true`; aprobar con la IA caída ⇒ sigue `PENDING_REVIEW`, el incidente sigue Resuelto y se puede aprobar de nuevo; rechazar ⇒ `REJECTED` (RF-13, RNF-8); segundo análisis rechazado mientras hay uno en curso (RF-11).
+3. Web con MockMvc, sobre el usuario activo de la cabecera: petición sin `X-User-Id` ⇒ 400 (RF-1); matriz de rol y endpoint (RF-1); técnico que abre un incidente ajeno ⇒ 403 (RF-9); supervisor que intenta analizar ⇒ 403 (RF-11); asignación a técnico de otra área ⇒ 409 con motivo (RF-7); técnico que aprueba o rechaza una solución ⇒ 403 y aprobar o rechazar una solución ya decidida ⇒ 409 (RF-13).
+4. Persistencia contra PostgreSQL real: migraciones aplicadas, restricciones que rechazan estados imposibles (RF-4, RF-7, RF-12, RF-14), filtros del listado por rol y prioridad y exclusión de pendientes (RF-8), conflicto de versión en asignación concurrente (casos límite); migración V4 con los incidentes resueltos ya existentes y restricciones de `knowledge_status` (RF-13).
 5. Contrato del cliente de IA contra un servidor HTTP simulado: 200, 422, 503 y plazo agotado para los tres endpoints de la sección 3.2.
 6. Listado paginado contra PostgreSQL real (RF-8): tamaño por defecto y máximo, orden estable, totales correctos, página fuera de rango vacía, `size` inválido ⇒ 422, cada filtro y su combinación, y el técnico que pagina solo sus incidentes. Además: cada valor de `view` y su combinación con otros filtros, `view` inválido ⇒ 422, y el orden del técnico en Activos (prioridad y antigüedad, también entre páginas) sin alterar el del supervisor ni el de las otras vistas.
 7. Indicadores y Panel con `Clock` fijo (RF-15, RF-16): cada conteo con incidentes sembrados, "Resueltos este mes" por fecha de resolución (incluido el creado el mes anterior), indicadores del técnico limitados a los suyos, umbrales por prioridad (justo por debajo y por encima), orden y límite de 5 de "Requiere atención" con su total, técnico con carga 0, pendientes fuera de la distribución por prioridad y técnico que pide el resumen ⇒ 403.
@@ -261,9 +272,10 @@ Toda transición pasa por `IncidentStateMachine`; los controladores no deciden (
 3. Construcción del prompt: el texto de usuario aparece delimitado y con la instrucción de no obedecer lo que contenga (RNF-5); no se incluye ningún dato de cuenta (RNF-4).
 4. Recuperación contra PostgreSQL+pgvector con datos sembrados y embeddings deterministas simulados: devuelve como mucho 3 casos, descarta los que no superan el umbral, excluye el propio incidente, los no resueltos y los no indexados (RF-11, RF-13).
 5. API con el cliente de pruebas de FastAPI: forma exacta de las respuestas y de los errores de los tres endpoints; `/embeddings` aplicado dos veces deja una sola fila (RF-13).
+6. Las soluciones históricas recuperadas viajan al prompt de la recomendación delimitadas como datos, con la instrucción de no obedecerlas (RNF-5, RF-13).
 
 **Frontend Angular — pruebas unitarias del propio framework**
-Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16). El diálogo de registro muestra el aviso de información insuficiente, el genérico de pendiente o la clasificación según `pendingReason` (RF-3). Sobre las vistas (RF-8): Activos por defecto, cambio de pestaña (vuelve a la primera página y quita un estado ajeno), opciones de estado de cada pestaña, "Limpiar filtros" vuelve a Activos y "Sin indexar" abre Finalizados.
+Guardas de ruta por rol (RF-1), filtro de prioridad (RF-8) y visibilidad de acciones según estado y rol, incluida la ausencia de "Analizar con IA" para el supervisor (RF-9, RF-11). Además: el paginador y los filtros generan los parámetros de consulta correctos y leen los de la URL (RF-8); los indicadores pintan lo recibido sin recalcular (RF-15); el Panel muestra sus estados de carga, vacío ("Todo al día") y error, y cada indicador de acción navega al listado con su filtro (RF-16); la guarda impide al técnico entrar al Panel (RF-1, RF-16). El diálogo de registro muestra el aviso de información insuficiente, el genérico de pendiente o la clasificación según `pendingReason` (RF-3). Sobre las vistas (RF-8): Activos por defecto, cambio de pestaña (vuelve a la primera página y quita un estado ajeno), opciones de estado de cada pestaña, "Limpiar filtros" vuelve a Activos y "Soluciones por revisar" abre Finalizados. Además: los botones "Aprobar e indexar" y "Rechazar" solo los ve el supervisor y solo con la solución pendiente de revisión, y aparece un aviso cuando la aprobación falla (RF-13).
 
 **Manual, en la demostración (criterios de la sección 8 de la spec)**
 Flujo completo de punta a punta y los tres caminos de error de la IA. Además, un guion aparte, ejecutado a mano y nunca en la suite, que llama a Groq de verdad para comprobar que sigue respondiendo en el formato esperado (RNF-9).
@@ -285,13 +297,13 @@ Regla de cierre: ninguna tarea se da por terminada con `./mvnw test` o `pytest` 
 | RF-10 Inicio del trabajo | `incidents.model` | `POST .../start` | Backend 1 |
 | RF-11 Analizar con IA | `ai`, `services/retrieval_service.py`, `services/recommendation_service.py` | `/ai/v1/analyses` | Backend 2, 3, 5; IA 2, 4, 5 |
 | RF-12 Resolución | `incidents.model` | `POST .../resolution` | Backend 1, 4 |
-| RF-13 Histórico e indexación | `ai`, `repositories/embedding_repository.py` | `/ai/v1/embeddings`, `POST .../index/retry` | Backend 2, 5; IA 4, 5 |
+| RF-13 Histórico y revisión de soluciones | `incidents.service`, `ai`, `repositories/embedding_repository.py`, `incidents/detail/` | `/ai/v1/embeddings`, `POST .../solution/approval`, `POST .../solution/rejection` | Backend 2, 3, 4, 5; IA 4, 5, 6; Angular |
 | RF-14 Cierre sin solución | `incidents.model` | `POST .../closure` | Backend 1, 4 |
 | RF-15 Indicadores de volumen | `IncidentKpiService`, `incidents.repository`, `incidents/list/` | `GET /api/incidents/kpis` | Backend 7; Angular |
 | RF-16 Panel del supervisor | `IncidentSummaryService`, `WaitThresholds`, `users`, `dashboard/` | `GET /api/incidents/summary` | Backend 3, 7; Angular |
 
 ## 8. Orden de implementación sugerido
-1. Migraciones y modelo de datos (RF-2, RF-3, RF-13) · 2. Usuarios, selector de usuario activo y reglas de rol (RF-1) · 3. Alta de técnicos y catálogos (RF-2, RF-5) · 4. Registro con IA simulada y máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14) · 5. Servicio Python de clasificación (RF-4) · 6. Indexación y recuperación (RF-13, RF-11) · 7. Frontend Angular (RF-8, RF-9 y el resto de pantallas) · 8. Enmiendas: paginación y filtros en el servidor (RF-8), indicadores en el backend (RF-15) y Panel del supervisor (RF-16), primero el backend y después la interfaz · 9. Enmienda de vistas del listado y orden del técnico (RF-8), primero el backend · 10. Demostración de punta a punta.
+1. Migraciones y modelo de datos (RF-2, RF-3, RF-13) · 2. Usuarios, selector de usuario activo y reglas de rol (RF-1) · 3. Alta de técnicos y catálogos (RF-2, RF-5) · 4. Registro con IA simulada y máquina de estados (RF-3, RF-6, RF-7, RF-10, RF-12, RF-14) · 5. Servicio Python de clasificación (RF-4) · 6. Indexación y recuperación (RF-13, RF-11) · 7. Frontend Angular (RF-8, RF-9 y el resto de pantallas) · 8. Enmiendas: paginación y filtros en el servidor (RF-8), indicadores en el backend (RF-15) y Panel del supervisor (RF-16), primero el backend y después la interfaz · 9. Enmienda de vistas del listado y orden del técnico (RF-8), primero el backend · 10. Enmienda de revisión de soluciones (RF-13), primero migración y backend · 11. Demostración de punta a punta.
 
 ## 9. Riesgos y pendientes
 - **Deuda consciente:** sin autenticación, cualquiera que llegue a la API puede actuar como otro usuario cambiando la cabecera `X-User-Id`. Es aceptable para un MVP local de demostración, pero añadir autenticación real es el primer paso antes de exponer el sistema a usuarios reales.
@@ -306,4 +318,8 @@ Regla de cierre: ninguna tarea se da por terminada con `./mvnw test` o `pytest` 
 - **Calidad de la descripción:** declarar "información insuficiente" depende del criterio del modelo, que puede equivocarse en ambos sentidos (clasificar ruido o rechazar un texto breve pero válido); por eso el supervisor siempre puede clasificar a mano o reintentar. La longitud mínima y máxima de título y descripción no forman parte de esta enmienda y siguen abiertas en la spec.
 - Los umbrales de espera de RF-16 (4 h, 24 h, 72 h) son una propuesta inicial; se ajustan por configuración tras ver datos reales.
 - Paginación por desplazamiento: si se crean incidentes mientras alguien recorre las páginas, uno puede repetirse o saltarse entre páginas. Aceptado para el MVP (caso límite de la spec).
+- **Cambio de contrato por la revisión de soluciones:** `index/retry` y el filtro `unindexed` desaparecen y `actionCounts.unindexed` pasa a `pendingReview`; backend y frontend deben actualizarse a la vez (T-68, T-70, T-72, T-73). Los tests de T-32 y T-33 se reescriben.
+- **Soluciones ya indexadas:** la migración V4 las deja como `INDEXED` (se asumen aprobadas) y las resueltas sin indexar como `PENDING_REVIEW`.
+- **La revisión no elimina el riesgo de inyección:** el supervisor aprueba lo que lee, y un texto malicioso puede parecer razonable; por eso las soluciones recuperadas siguen enviándose delimitadas como datos (RNF-5, T-71).
+- **Cola de revisión larga:** si los técnicos resuelven más de lo que el supervisor revisa, el histórico crece despacio y la recomendación será general más a menudo; el Panel muestra lo pendiente para evitarlo.
 - AGENTS.md ya recoge Angular, el modelo local de embeddings y la ausencia de autenticación, así que el stack de este plan es el aprobado (principio 1).

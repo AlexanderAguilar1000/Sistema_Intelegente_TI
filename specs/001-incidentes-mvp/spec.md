@@ -3,10 +3,10 @@
 ## 1. Contexto y objetivo
 Los equipos de soporte de TI resuelven incidentes que a menudo se repiten, pero las soluciones quedan dispersas y cada técnico vuelve a diagnosticar desde cero. Además, clasificar y priorizar a mano cada incidente consume tiempo del supervisor y produce criterios inconsistentes.
 
-**Objetivo del MVP:** permitir que un supervisor registre incidentes, que un asistente de IA experto en soporte de TI los clasifique automáticamente, que el supervisor los asigne a un técnico del área responsable, y que ese técnico obtenga una recomendación de diagnóstico paso a paso basada en incidentes similares ya resueltos. Cada solución registrada se convierte en conocimiento reutilizable para futuros incidentes.
+**Objetivo del MVP:** permitir que un supervisor registre incidentes, que un asistente de IA experto en soporte de TI los clasifique automáticamente, que el supervisor los asigne a un técnico del área responsable, y que ese técnico obtenga una recomendación de diagnóstico paso a paso basada en incidentes similares ya resueltos. Cada solución registrada se propone como conocimiento y pasa a ser reutilizable para futuros incidentes cuando el supervisor la aprueba.
 
 ## 2. Usuarios
-- **Supervisor**: registra incidentes, revisa y corrige su clasificación, los asigna o reasigna a técnicos del área responsable y da de alta técnicos. Ve todos los incidentes, en modo consulta. Los supervisores vienen precargados.
+- **Supervisor**: registra incidentes, revisa y corrige su clasificación, los asigna o reasigna a técnicos del área responsable, da de alta técnicos y decide qué soluciones resueltas se incorporan al histórico. Ve todos los incidentes, en modo consulta. Los supervisores vienen precargados.
 - **Técnico**: pertenece a un área técnica y solo puede recibir incidentes de esa área. Ve solo los incidentes que tiene asignados, consulta su detalle, pide una recomendación a la IA, trabaja el incidente y registra la solución. Lo da de alta un supervisor.
 
 El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario activo se elige de una lista y el sistema actúa en su nombre (RF-1).
@@ -20,10 +20,11 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - **HU-6** Como supervisor o técnico, quiero listar los incidentes y filtrarlos por prioridad para atender primero lo más urgente.
 - **HU-7** Como técnico, quiero ver el detalle de un incidente asignado para entender el problema.
 - **HU-8** Como técnico, quiero pulsar "Analizar con IA" para recibir pasos de solución basados en incidentes similares ya resueltos.
-- **HU-9** Como técnico, quiero registrar la solución y resolver el incidente para cerrarlo y que sirva a futuros casos.
+- **HU-9** Como técnico, quiero registrar la solución y resolver el incidente para cerrarlo y proponer esa solución como conocimiento.
 - **HU-10** Como técnico, quiero cerrar sin solución los incidentes duplicados o no reproducibles para que no ensucien el conocimiento histórico.
 - **HU-11** Como supervisor o técnico, quiero ver indicadores de mi trabajo calculados por el sistema para saber cuánto hay abierto, en curso y resuelto.
-- **HU-12** Como supervisor, quiero un panel de entrada que me diga qué requiere mi atención ahora (sin asignar, sin iniciar, sin clasificar, sin indexar) y cómo está repartida la carga entre técnicos, para actuar primero sobre lo urgente y asignar con criterio.
+- **HU-12** Como supervisor, quiero un panel de entrada que me diga qué requiere mi atención ahora (sin asignar, sin iniciar, sin clasificar, soluciones por revisar) y cómo está repartida la carga entre técnicos, para actuar primero sobre lo urgente y asignar con criterio.
+- **HU-13** Como supervisor, quiero aprobar o rechazar las soluciones resueltas antes de que entren al histórico, para que solo se reutilice conocimiento revisado.
 
 ## 4. Requisitos funcionales
 
@@ -90,7 +91,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Si no hay incidentes que mostrar, entonces el sistema deberá indicar que la lista está vacía.
 - *(Enmienda — paginación)* El sistema deberá devolver el listado **paginado**: 20 incidentes por página por defecto, como máximo 100, ordenados del más reciente al más antiguo por fecha de creación (salvo lo que indica la enmienda de orden del técnico). Con cada página deberá indicar el número de página, su tamaño, el total de incidentes que cumplen los filtros y el total de páginas.
 - Si se pide una página fuera de rango, entonces el sistema deberá devolver una página vacía con los totales reales; si el tamaño pedido no es válido (menor que 1 o mayor que 100), deberá rechazar la petición indicando el motivo.
-- *(Enmienda — filtros en el servidor)* Todos los filtros deberán aplicarse en el sistema antes de paginar, nunca sobre la página ya recibida: prioridad, estado, pendientes de clasificación, **sin asignar** (Registrado y ya clasificado), **sin indexar** (Resuelto y no indexado), **abiertos** (ni Resueltos ni Cerrados, de modo que el indicador "Alta prioridad" del Panel y el listado que abre cuenten lo mismo) y búsqueda por texto en el título o el código. Los filtros se combinan entre sí y siempre dentro de los incidentes que el usuario puede ver.
+- *(Enmienda — filtros en el servidor)* Todos los filtros deberán aplicarse en el sistema antes de paginar, nunca sobre la página ya recibida: prioridad, estado, pendientes de clasificación, **sin asignar** (Registrado y ya clasificado), **soluciones por revisar** (Resuelto con la solución pendiente de revisión, RF-13), **abiertos** (ni Resueltos ni Cerrados, de modo que el indicador "Alta prioridad" del Panel y el listado que abre cuenten lo mismo) y búsqueda por texto en el título o el código. Los filtros se combinan entre sí y siempre dentro de los incidentes que el usuario puede ver.
 - *(Enmienda — vistas del listado)* El listado deberá ofrecer al supervisor y al técnico tres vistas en forma de pestañas:
   - **Activos**: Registrado, Asignado y En progreso.
   - **Finalizados**: Resuelto y Cerrado sin solución.
@@ -100,7 +101,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Cuando el usuario cambie de vista, el sistema deberá volver a la primera página, conservar la búsqueda y el filtro de prioridad, y quitar el filtro por estado si no pertenece a la nueva vista.
 - Donde se ofrezca el filtro por estado, deberá mostrar únicamente los estados de la vista elegida.
 - Cuando el usuario limpie los filtros, el sistema deberá volver a **Activos**.
-- Cuando se abra el listado con un filtro ya aplicado, el sistema deberá mostrar la vista que contiene sus resultados: **Finalizados** para sin indexar o para un estado Resuelto o Cerrado sin solución, y **Activos** para sin asignar, abiertos, pendientes de clasificación o un estado activo.
+- Cuando se abra el listado con un filtro ya aplicado, el sistema deberá mostrar la vista que contiene sus resultados: **Finalizados** para soluciones por revisar o para un estado Resuelto o Cerrado sin solución, y **Activos** para sin asignar, abiertos, pendientes de clasificación o un estado activo.
 - *(Enmienda — orden del técnico)* Mientras el técnico vea la vista **Activos**, el sistema deberá ordenar sus incidentes por prioridad (Alta, Media, Baja) y, a igual prioridad, del más antiguo al más reciente por fecha de creación. El orden deberá aplicarse antes de paginar. En las vistas Finalizados y Todos, y en el listado del supervisor, se mantiene del más reciente al más antiguo.
 
 ### RF-9 Detalle del incidente
@@ -126,14 +127,18 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Cuando el técnico registre una solución de al menos 30 caracteres en un incidente En progreso asignado a él, el sistema deberá pasarlo a **Resuelto** y guardar la solución, la fecha de resolución y el técnico.
 - Si la solución está vacía o no alcanza la longitud mínima, entonces el sistema deberá rechazar la resolución indicando el motivo.
 - Si el incidente no está En progreso, entonces el sistema deberá impedir resolverlo.
-- Mientras un incidente esté Resuelto, el sistema deberá impedir modificar su contenido, su clasificación y su asignación, y deberá impedir reabrirlo; solo se permitirá completar su indexación pendiente (RF-13).
+- Mientras un incidente esté Resuelto, el sistema deberá impedir modificar su contenido, su clasificación y su asignación, y deberá impedir reabrirlo; solo se permitirá decidir sobre su solución: aprobarla o rechazarla (RF-13).
 
 ### RF-13 Histórico y búsqueda de casos similares
-- El histórico deberá estar formado por los propios incidentes del sistema en estado Resuelto junto con su solución; no existirá un almacén de conocimiento separado ni carga inicial de casos.
-- Cuando un incidente pase a Resuelto, el sistema deberá indexarlo por significado junto con su solución para que pueda recuperarse en futuros análisis (RF-11).
-- Si la indexación falla, entonces el sistema deberá mantener el incidente como Resuelto, marcarlo como **sin indexar** y permitir al supervisor lanzar la indexación de nuevo.
-- Mientras un incidente resuelto esté sin indexar, el sistema no deberá recuperarlo como caso similar.
+- El histórico deberá estar formado por los incidentes del sistema en estado Resuelto cuya solución haya aprobado el supervisor, junto con esa solución; no existirá un almacén de conocimiento separado ni carga inicial de casos.
+- Cuando un incidente pase a Resuelto, el sistema deberá dejar su solución **pendiente de revisión** y no indexarla todavía: ninguna solución entra al histórico sin que el supervisor la apruebe. *(enmienda)*
+- Cuando el supervisor apruebe la solución de un incidente Resuelto pendiente de revisión, el sistema deberá indexarlo por significado junto con su solución para que pueda recuperarse en futuros análisis (RF-11), y marcarlo como **indexado**.
+- Cuando el supervisor rechace la solución de un incidente Resuelto pendiente de revisión, el sistema deberá marcarla como **rechazada**, no incorporarla nunca al histórico y dejar de ofrecerla para revisar.
+- Solo el supervisor podrá aprobar o rechazar una solución, y solo mientras esté pendiente de revisión; una solución ya indexada o rechazada no podrá cambiar de decisión en el MVP.
+- Si la indexación falla al aprobar, entonces el sistema deberá mantener el incidente como Resuelto y con la solución pendiente de revisión, informar al supervisor y permitirle aprobar de nuevo; la solución no se pierde.
+- Mientras la solución de un incidente resuelto esté pendiente de revisión o rechazada, el sistema no deberá recuperarlo como caso similar.
 - El sistema no deberá incorporar al histórico los incidentes cerrados sin solución (RF-14).
+- El sistema deberá registrar quién aprobó o rechazó cada solución y cuándo (RNF-6).
 
 ### RF-14 Cierre sin solución
 - Cuando el técnico cierre un incidente Asignado o En progreso asignado a él indicando un motivo (duplicado, no reproducible o descartado), el sistema deberá pasarlo a **Cerrado sin solución** y registrar motivo, fecha y técnico.
@@ -158,7 +163,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
   - **Sin asignar**: Registrados y ya clasificados.
   - **Alta prioridad**: abiertos de prioridad Alta.
   - **Pendientes de clasificación**.
-  - **Sin indexar**: Resueltos que quedaron fuera del histórico (RF-13).
+  - **Soluciones por revisar**: Resueltos cuya solución espera que el supervisor la apruebe o la rechace (RF-13).
 - El Panel deberá mostrar la lista **Requiere atención**, con un máximo de 5 incidentes, cada uno con su prioridad, código, título y motivo. Los motivos son:
   - **Sin clasificar**: pendiente de clasificación, desde que se registró.
   - **Sin asignar · N h**: Registrado y clasificado que supera el umbral de espera de su prioridad contado desde su creación.
@@ -176,7 +181,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - **RNF-3 Secretos:** las claves de acceso a la IA y a la base de datos nunca deberán aparecer en el código, en el repositorio ni en la interfaz.
 - **RNF-4 Privacidad:** a la IA solo deberá enviarse el contenido del incidente y de los casos similares, nunca datos de cuentas de usuario. La interfaz deberá advertir de no escribir contraseñas en descripciones ni soluciones.
 - **RNF-5 Texto de usuario como dato:** el contenido escrito por usuarios y las soluciones históricas deberán enviarse a la IA claramente delimitados como datos, indicando que no debe obedecer instrucciones contenidas en ellos.
-- **RNF-6 Trazabilidad:** deberá quedar registrado quién y cuándo crea, clasifica o corrige, asigna, reasigna, inicia, resuelve o cierra cada incidente.
+- **RNF-6 Trazabilidad:** deberá quedar registrado quién y cuándo crea, clasifica o corrige, asigna, reasigna, inicia, resuelve o cierra cada incidente, y quién aprueba o rechaza su solución.
 - **RNF-7 Idioma:** la interfaz, los mensajes y las respuestas de la IA deberán estar en español.
 - **RNF-8 Resiliencia:** un fallo de la IA nunca deberá provocar la pérdida de un incidente ni de una solución ya registrada.
 - **RNF-9 Verificabilidad:** las pruebas automatizadas deberán ejecutarse con respuestas de IA simuladas y cubrir las reglas del sistema (validación de catálogo, superación del límite de espera, ausencia de casos similares, respuesta de análisis inválida, un solo análisis simultáneo). La calidad real de las respuestas de la IA se verifica manualmente en la demostración.
@@ -196,7 +201,11 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - La IA responde al análisis con pasos vacíos o incoherentes → se trata como fallo y el técnico puede reintentar.
 - El técnico pulsa "Analizar con IA" varias veces seguidas → solo se procesa un análisis a la vez.
 - Se intenta resolver un incidente Asignado sin haberlo iniciado → se rechaza (debe pasar por En progreso).
-- Un incidente resuelto queda sin indexar por un fallo de la IA → no se recupera como caso similar hasta que el supervisor relance la indexación.
+- Un incidente se resuelve → su solución queda pendiente de revisión y no se recupera como caso similar hasta que el supervisor la apruebe.
+- El supervisor aprueba una solución y la IA falla al indexarla → el incidente sigue Resuelto y pendiente de revisión, se avisa al supervisor y puede aprobar de nuevo.
+- El supervisor rechaza una solución → no entra nunca al histórico y deja de aparecer en "Soluciones por revisar".
+- Un técnico intenta aprobar o rechazar una solución → se deniega.
+- Se intenta aprobar o rechazar una solución ya indexada o rechazada → se rechaza.
 - Se crea un incidente mientras el usuario recorre las páginas del listado → los incidentes pueden desplazarse una posición entre páginas; se acepta en el MVP.
 - Se pide la página 50 de un listado con 3 páginas → página vacía con los totales reales, no un error.
 - Un incidente creado el mes pasado y resuelto este mes → cuenta en "Resueltos este mes".
@@ -216,6 +225,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Técnicos que pertenezcan a más de un área.
 - Creación de incidentes por usuarios finales o por técnicos.
 - Edición o eliminación del título y la descripción de un incidente una vez registrado.
+- Editar el texto de la solución durante la revisión, y reconsiderar una solución ya aprobada o rechazada: el supervisor solo aprueba o rechaza.
 - Guardar las recomendaciones de la IA para consultarlas después de la sesión.
 - Notificaciones (correo, avisos en tiempo real), SLA y tiempos de respuesta comprometidos. Los umbrales de espera de RF-16 solo alimentan las alertas del Panel.
 - Actualización automática del Panel en tiempo real: se refresca al abrirlo o al pedirlo.
@@ -227,10 +237,11 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 
 ## 8. Criterios de finalización
 - Todos los criterios de aceptación de RF-1 a RF-16 se cumplen y tienen pruebas automatizadas que pasan, con la IA simulada según RNF-9 (principio 4 de la constitución).
-- Se demuestra el flujo completo: se selecciona un supervisor → crea un técnico de un área → registra un incidente → queda clasificado → lo asigna a un técnico de esa área → se cambia al usuario técnico, que ve solo sus incidentes y filtra por prioridad → abre el detalle → lo inicia → pulsa "Analizar con IA" → registra la solución → un nuevo incidente parecido recupera ese caso como referencia.
-- Se demuestran los caminos de error de la IA: clasificación fuera de plazo o inválida (pendiente + reintento + clasificación manual), descripción sin información suficiente (pendiente con su aviso específico), análisis fallido o inválido (mensaje + reintento) e indexación fallida (resuelto sin indexar + reindexación).
+- Se demuestra el flujo completo: se selecciona un supervisor → crea un técnico de un área → registra un incidente → queda clasificado → lo asigna a un técnico de esa área → se cambia al usuario técnico, que ve solo sus incidentes y filtra por prioridad → abre el detalle → lo inicia → pulsa "Analizar con IA" → registra la solución → el supervisor la revisa desde el Panel y la aprueba → un nuevo incidente parecido recupera ese caso como referencia.
+- Se demuestran los caminos de error de la IA: clasificación fuera de plazo o inválida (pendiente + reintento + clasificación manual), descripción sin información suficiente (pendiente con su aviso específico), análisis fallido o inválido (mensaje + reintento) e indexación fallida al aprobar (sigue pendiente de revisión + nueva aprobación).
 - Se demuestra que un incidente no puede asignarse a un técnico de otra área ni sin clasificar.
 - Se demuestra que un técnico no puede ver ni actuar sobre incidentes de otro técnico.
+- Se demuestra que una solución sin aprobar no aparece como caso similar, que una rechazada tampoco y que un técnico no puede aprobar ni rechazar.
 - Se demuestra que el supervisor entra al Panel, ve las alertas y la carga por técnico, y que pulsar un indicador de acción abre el listado ya filtrado y paginado.
 - No quedan dudas abiertas que bloqueen ningún requisito: las pendientes de la sección 9 son de detalle y no condicionan el diseño.
 
@@ -244,3 +255,4 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - [NECESITA ACLARACIÓN] Valor concreto del umbral mínimo de parecido (RF-11), a calibrar con datos reales.
 - [NECESITA ACLARACIÓN] Si un supervisor puede corregir o reasignar incidentes creados por otro supervisor.
 - [NECESITA ACLARACIÓN] Cuántos supervisores y técnicos se precargan para la demostración.
+- [NECESITA ACLARACIÓN] Si una solución rechazada puede volver a revisarse más adelante (en el MVP, no).
