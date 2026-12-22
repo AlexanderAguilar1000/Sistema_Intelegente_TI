@@ -31,6 +31,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.exception.IncidentNotRes
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidCatalogValueException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidPageParameterException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidTechnicianException;
+import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionAlreadyDecidedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.PendingReason;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClosureReason;
@@ -407,32 +408,55 @@ public class IncidentService {
     }
 
     /**
-     * Reintenta la indexación de un incidente resuelto que quedó fuera del histórico, solo el
-     * supervisor (RF-13). La indexación es idempotente en el servicio de IA, así que repetirla es
-     * segura. Si vuelve a fallar, el incidente sigue Resuelto y sin indexar.
+     * Aprueba la solución de un incidente resuelto y la incorpora al histórico, solo el supervisor
+     * (RF-13, D23). La indexación es idempotente en el servicio de IA: si falla, la solución sigue
+     * pendiente de revisión, se registra el fallo y se puede aprobar de nuevo (RNF-8, D11).
      */
     @Transactional
-    public IncidentDetailResponse retryIndexing(User activeUser, Long id) {
-        roleGuard.requireSupervisor(activeUser);//revisa que es el supervisor el que esta en la sección 
-        //extraigo el incidente 
+    public IncidentDetailResponse approveSolution(User activeUser, Long id) {
+        roleGuard.requireSupervisor(activeUser);
         Incident incident =
                 incidentRepository.findById(id).orElseThrow(() -> new IncidentNotFoundException(id));
-        //el incidente miro que el estado no esta en estado resuelto 
         if (incident.getStatus() != IncidentStatus.RESOLVED) {
             throw new IncidentNotResolvedException(id);
         }
-        indexInHistory(incident);//llamo al metodo 
+        if (!incident.isSolutionPendingReview()) {//si el incidente no esta pediente de solucion que devuelva incidente ya asi supervisado por el supervisor 
+            throw new SolutionAlreadyDecidedException(id);
+        }
+        boolean indexed = requestIndexing(incident);//pide indexar la solución a la IA 
+        if (indexed) {//si sale true 
+            incident.markSolutionIndexed();//lo marca como solucionado 
+        }
+        //guarda en la tabla incident_events si el incidente fue indexado o no . Todo esto para guardarlo en la auditoria
+        auditService.record(
+                id,
+                indexed ? IncidentEventAction.INDEXED : IncidentEventAction.INDEXING_FAILED,
+                activeUser);
         return toDetailResponse(incidentRepository.save(incident));
     }
 
     /**
-     * Pide al servicio de IA incorporar el incidente resuelto al histórico (RF-13). Si falla, el
-     * incidente sigue Resuelto con su solución y queda marcado sin indexar (RNF-8, D11).
+     * Rechaza la solución de un incidente resuelto, solo el supervisor (RF-13, D23). No se indexa
+     * ni se llama a la IA: la solución queda fuera del histórico para siempre.
      */
-    private void indexInHistory(Incident incident) {
-        //aqui cuando resuelve un incidente llama ala función index  y esta función esta en la clase 
-        //AICLIENT  y aqui se conecta con python  y ahi lo convierte en vectores numericos y lo guarda en la base de datos 
+    @Transactional
+    public IncidentDetailResponse rejectSolution(User activeUser, Long id) {
+        roleGuard.requireSupervisor(activeUser);
+        Incident incident =
+                incidentRepository.findById(id).orElseThrow(() -> new IncidentNotFoundException(id));
+        if (incident.getStatus() != IncidentStatus.RESOLVED) {
+            throw new IncidentNotResolvedException(id);
+        }
+        if (!incident.isSolutionPendingReview()) {
+            throw new SolutionAlreadyDecidedException(id);
+        }
+        incident.markSolutionRejected();//lo marca como rechazado la indexacion
+        auditService.record(id, IncidentEventAction.SOLUTION_REJECTED, activeUser);//lo guarda en la base de datos de auditoria
+        return toDetailResponse(incidentRepository.save(incident));//guarda el incidente 
+    }
 
+    /** Pide al servicio de IA indexar la solución; cualquier fallo se traduce a {@code false}. */
+    private boolean requestIndexing(Incident incident) {
         AiResult<EmbeddingResponse> result =
                 aiClient.index(
                         new EmbeddingRequest(
@@ -442,17 +466,9 @@ public class IncidentService {
                                 incident.getSolution(),
                                 incident.getType().name(),
                                 incident.getArea().name()));
-        //extrae la respuesta de la IA                         
-        boolean indexed =
-                result instanceof AiResult.Success<EmbeddingResponse> success
-                        && success.value() != null
-                        && success.value().indexed();
-        incident.setIndexed(indexed);//claro lo unico que hace es cambiar el valor si es true es que hasido convertido a base de datos vectorial 
-        //sino ha salido un error 
-        auditService.record(
-                incident.getId(),
-                indexed ? IncidentEventAction.INDEXED : IncidentEventAction.INDEXING_FAILED,
-                null);
+        return result instanceof AiResult.Success<EmbeddingResponse> success
+                && success.value() != null
+                && success.value().indexed();
     }
 
     /**

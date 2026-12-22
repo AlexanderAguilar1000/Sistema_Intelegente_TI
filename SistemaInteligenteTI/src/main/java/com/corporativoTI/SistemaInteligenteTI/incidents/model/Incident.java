@@ -201,6 +201,23 @@ public class Incident {
         }
     }
 
+    /** Indica si la solución sigue esperando la decisión del supervisor (RF-13). */
+    public boolean isSolutionPendingReview() {
+        return status == IncidentStatus.RESOLVED && knowledgeStatus == KnowledgeStatus.PENDING_REVIEW;
+    }
+
+    /** Marca la solución como indexada en el histórico tras la aprobación del supervisor (RF-13). */
+    public void markSolutionIndexed() {
+        this.indexed = true;
+        this.knowledgeStatus = KnowledgeStatus.INDEXED;
+    }
+
+    /** Marca la solución como rechazada por el supervisor: nunca se indexa (RF-13). */
+    public void markSolutionRejected() {
+        this.indexed = false;
+        this.knowledgeStatus = KnowledgeStatus.REJECTED;
+    }
+
     /** Completa el estado de revisión de un incidente Resuelto que llega sin él (RF-13). */
     @PrePersist
     @PreUpdate

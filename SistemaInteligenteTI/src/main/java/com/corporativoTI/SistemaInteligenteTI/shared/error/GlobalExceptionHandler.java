@@ -10,6 +10,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.exception.IncidentNotRes
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidCatalogValueException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidPageParameterException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.InvalidTechnicianException;
+import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionAlreadyDecidedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.SolutionTooShortException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAlreadyAssignedException;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.TechnicianAreaMismatchException;
@@ -73,6 +74,12 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleIncidentNotResolved(IncidentNotResolvedException ex) {
         return new ErrorResponse("INCIDENT_NOT_RESOLVED", ex.getMessage());
+    }
+
+    @ExceptionHandler(SolutionAlreadyDecidedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleSolutionAlreadyDecided(SolutionAlreadyDecidedException ex) {
+        return new ErrorResponse("SOLUTION_ALREADY_DECIDED", ex.getMessage());
     }
 
     @ExceptionHandler(ClassificationNotPendingException.class)

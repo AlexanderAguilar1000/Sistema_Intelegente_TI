@@ -108,9 +108,14 @@ public class IncidentController {
         return incidentService.retryClassification(activeUser, id);
     }
 
-    @PostMapping("/{id}/index/retry")
-    public IncidentDetailResponse retryIndexing(@ActiveUser User activeUser, @PathVariable Long id) {
-        return incidentService.retryIndexing(activeUser, id);
+    @PostMapping("/{id}/solution/approval")
+    public IncidentDetailResponse approveSolution(@ActiveUser User activeUser, @PathVariable Long id) {
+        return incidentService.approveSolution(activeUser, id);
+    }
+
+    @PostMapping("/{id}/solution/rejection")
+    public IncidentDetailResponse rejectSolution(@ActiveUser User activeUser, @PathVariable Long id) {
+        return incidentService.rejectSolution(activeUser, id);
     }
 
     @PostMapping("/{id}/start")

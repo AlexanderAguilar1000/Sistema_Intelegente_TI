@@ -3,6 +3,7 @@ package com.corporativoTI.SistemaInteligenteTI.incidents.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +23,7 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.KnowledgeStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
@@ -40,15 +42,15 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * RF-13 (T-33): {@code POST /api/incidents/{id}/index/retry} marca como indexado un incidente
- * resuelto que quedó fuera del histórico; mientras siga sin indexar, el backend lo expone como
- * {@code indexed = false} y el servicio de IA no tiene su fila (por eso no sale como caso similar).
- * Solo lo lanza el supervisor. El cliente de IA está simulado (RNF-9).
+ * RF-13 (T-68, sustituye a T-33): {@code POST /api/incidents/{id}/solution/approval} indexa la
+ * solución y la pasa a {@code INDEXED}; si la IA falla sigue {@code PENDING_REVIEW} y se puede
+ * aprobar de nuevo. Solo el supervisor; una solución ya decidida o un incidente no Resuelto dan
+ * 409. El cliente de IA está simulado (RNF-9).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class IncidentIndexRetryTest {
+class SolutionApprovalTest {
 
     private static final String USER_HEADER = "X-User-Id";
     private static final String SOLUTION =
@@ -68,16 +70,26 @@ class IncidentIndexRetryTest {
     void setUp() {
         supervisor = userRepository.findByUsername("laura.supervisora").orElseThrow();
         technician = new User();
-        technician.setUsername("tecnico.t33");
-        technician.setFullName("Técnico T33");
+        technician.setUsername("tecnico.t68");
+        technician.setFullName("Técnico T68");
         technician.setRole(Role.TECHNICIAN);
         technician.setArea(Area.APPLICATIONS);
         technician = userRepository.save(technician);
     }
 
-    private Incident incident(IncidentStatus status, boolean indexed) {
+    private Incident resolved(KnowledgeStatus knowledgeStatus) {
+        Incident incident = baseIncident(IncidentStatus.RESOLVED);
+        incident.setSolution(SOLUTION);
+        incident.setClosedAt(Instant.now());
+        incident.setKnowledgeStatus(knowledgeStatus);
+        incident.setIndexed(knowledgeStatus == KnowledgeStatus.INDEXED);
+        incident.setKnowledgeStatus(knowledgeStatus);
+        return incidentRepository.saveAndFlush(incident);
+    }
+
+    private Incident baseIncident(IncidentStatus status) {
         Incident incident = new Incident();
-        incident.setTitle("T33 incidente");
+        incident.setTitle("T68 incidente");
         incident.setDescription("Descripción");
         incident.setStatus(status);
         incident.setClassificationStatus(ClassificationStatus.AI_CLASSIFIED);
@@ -87,17 +99,12 @@ class IncidentIndexRetryTest {
         incident.setCreatedBy(supervisor);
         incident.setAssignedTo(technician);
         incident.setCreatedAt(Instant.now());
-        if (status == IncidentStatus.RESOLVED) {
-            incident.setSolution(SOLUTION);
-            incident.setClosedAt(Instant.now());
-            incident.setIndexed(indexed);
-        }
-        return incidentRepository.saveAndFlush(incident);
+        return incident;
     }
 
-    private ResultActions retry(User actor, Long id) throws Exception {
+    private ResultActions approve(User actor, Long id) throws Exception {
         return mockMvc.perform(
-                post("/api/incidents/{id}/index/retry", id).header(USER_HEADER, actor.getId()));
+                post("/api/incidents/{id}/solution/approval", id).header(USER_HEADER, actor.getId()));
     }
 
     private List<IncidentEventAction> actionsOf(Incident incident) {
@@ -106,15 +113,20 @@ class IncidentIndexRetryTest {
                 .toList();
     }
 
-    @Test
-    void marksTheUnindexedResolvedIncidentAsIndexed() throws Exception {
-        Incident incident = incident(IncidentStatus.RESOLVED, false);
+    private void aiIndexesCorrectly() {
         when(aiClient.index(any()))
                 .thenReturn(new AiResult.Success<>(new EmbeddingResponse(true, "modelo-simulado", 384)));
+    }
 
-        retry(supervisor, incident.getId())
+    @Test
+    void approvingIndexesTheSolutionAndMarksItIndexed() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
+        aiIndexesCorrectly();
+
+        approve(supervisor, incident.getId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.knowledgeStatus").value("INDEXED"))
                 .andExpect(jsonPath("$.indexed").value(true));
 
         ArgumentCaptor<EmbeddingRequest> captor = ArgumentCaptor.forClass(EmbeddingRequest.class);
@@ -123,44 +135,103 @@ class IncidentIndexRetryTest {
         assertThat(captor.getValue().solution()).isEqualTo(SOLUTION);
 
         Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
+        assertThat(saved.getKnowledgeStatus()).isEqualTo(KnowledgeStatus.INDEXED);
         assertThat(saved.isIndexed()).isTrue();
-        assertThat(actionsOf(saved)).containsExactly(IncidentEventAction.INDEXED);
     }
 
     @Test
-    void staysUnindexedAndKeepsTheSolutionWhenTheAiFailsAgain() throws Exception {
-        Incident incident = incident(IncidentStatus.RESOLVED, false);
+    void approvalRecordsTheIndexedEventWithTheSupervisor() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
+        aiIndexesCorrectly();
+
+        approve(supervisor, incident.getId()).andExpect(status().isOk());
+
+        List<IncidentEvent> events = eventRepository.findByIncidentIdOrderByIdAsc(incident.getId());
+        assertThat(events).hasSize(1);
+        assertThat(events.get(0).getAction()).isEqualTo(IncidentEventAction.INDEXED);
+        assertThat(events.get(0).getPerformedBy().getId()).isEqualTo(supervisor.getId());
+    }
+
+    @Test
+    void staysPendingReviewAndRecordsTheFailureWhenTheAiFails() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
         when(aiClient.index(any())).thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"));
 
-        retry(supervisor, incident.getId())
+        approve(supervisor, incident.getId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RESOLVED"))
                 .andExpect(jsonPath("$.solution").value(SOLUTION))
+                .andExpect(jsonPath("$.knowledgeStatus").value("PENDING_REVIEW"))
                 .andExpect(jsonPath("$.indexed").value(false));
 
         Incident saved = incidentRepository.findById(incident.getId()).orElseThrow();
+        assertThat(saved.getKnowledgeStatus()).isEqualTo(KnowledgeStatus.PENDING_REVIEW);
         assertThat(saved.isIndexed()).isFalse();
-        assertThat(saved.getSolution()).isEqualTo(SOLUTION);
         assertThat(actionsOf(saved)).containsExactly(IncidentEventAction.INDEXING_FAILED);
     }
 
     @Test
-    void technicianCannotRetryAndTheAiIsNotCalled() throws Exception {
-        Incident incident = incident(IncidentStatus.RESOLVED, false);
+    void canApproveAgainAfterAFailure() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
+        when(aiClient.index(any()))
+                .thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"))
+                .thenReturn(new AiResult.Success<>(new EmbeddingResponse(true, "modelo-simulado", 384)));
 
-        retry(technician, incident.getId())
+        approve(supervisor, incident.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.knowledgeStatus").value("PENDING_REVIEW"));
+        approve(supervisor, incident.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.knowledgeStatus").value("INDEXED"))
+                .andExpect(jsonPath("$.indexed").value(true));
+
+        verify(aiClient, times(2)).index(any());
+        assertThat(actionsOf(incident))
+                .containsExactly(IncidentEventAction.INDEXING_FAILED, IncidentEventAction.INDEXED);
+    }
+
+    @Test
+    void technicianCannotApproveAndTheAiIsNotCalled() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
+
+        approve(technician, incident.getId())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("FORBIDDEN_ROLE"));
 
         verify(aiClient, never()).index(any());
-        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().isIndexed()).isFalse();
+        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().getKnowledgeStatus())
+                .isEqualTo(KnowledgeStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void rejectsAnAlreadyIndexedSolutionWithoutCallingTheAi() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.INDEXED);
+
+        approve(supervisor, incident.getId())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SOLUTION_ALREADY_DECIDED"));
+
+        verify(aiClient, never()).index(any());
+    }
+
+    @Test
+    void rejectsAnAlreadyRejectedSolutionWithoutCallingTheAi() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.REJECTED);
+
+        approve(supervisor, incident.getId())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("SOLUTION_ALREADY_DECIDED"));
+
+        verify(aiClient, never()).index(any());
+        assertThat(incidentRepository.findById(incident.getId()).orElseThrow().getKnowledgeStatus())
+                .isEqualTo(KnowledgeStatus.REJECTED);
     }
 
     @Test
     void rejectsIncidentsThatAreNotResolvedWithoutCallingTheAi() throws Exception {
-        Incident inProgress = incident(IncidentStatus.IN_PROGRESS, false);
+        Incident inProgress = incidentRepository.saveAndFlush(baseIncident(IncidentStatus.IN_PROGRESS));
 
-        retry(supervisor, inProgress.getId())
+        approve(supervisor, inProgress.getId())
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("INCIDENT_NOT_RESOLVED"));
 
@@ -168,27 +239,28 @@ class IncidentIndexRetryTest {
     }
 
     @Test
-    void reindexingAnAlreadyIndexedIncidentIsSafe() throws Exception {
-        Incident incident = incident(IncidentStatus.RESOLVED, true);
-        when(aiClient.index(any()))
-                .thenReturn(new AiResult.Success<>(new EmbeddingResponse(true, "modelo-simulado", 384)));
-
-        retry(supervisor, incident.getId())
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.indexed").value(true));
-    }
-
-    @Test
     void unknownIncidentReturns404() throws Exception {
-        retry(supervisor, 999_999_999L)
+        approve(supervisor, 999_999_999L)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value("INCIDENT_NOT_FOUND"));
     }
 
     @Test
     void requestWithoutActiveUserReturns400() throws Exception {
-        mockMvc.perform(post("/api/incidents/1/index/retry"))
+        mockMvc.perform(post("/api/incidents/1/solution/approval"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("MISSING_ACTIVE_USER"));
+    }
+
+    @Test
+    void theOldIndexRetryEndpointNoLongerExists() throws Exception {
+        Incident incident = resolved(KnowledgeStatus.PENDING_REVIEW);
+
+        mockMvc.perform(
+                        post("/api/incidents/{id}/index/retry", incident.getId())
+                                .header(USER_HEADER, supervisor.getId()))
+                .andExpect(status().is4xxClientError());
+
+        verify(aiClient, never()).index(any());
     }
 }

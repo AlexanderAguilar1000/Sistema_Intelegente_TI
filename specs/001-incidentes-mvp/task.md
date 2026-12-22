@@ -232,10 +232,10 @@ Decisión D23 del plan. Nace de que hoy la solución del técnico se indexa sola
 - [x] **T-67 · Resolver sin indexar automáticamente** — RF-12, RF-13
   **Hecho cuando:** `POST /api/incidents/{id}/resolution` deja la solución en `PENDING_REVIEW` y no llama al servicio de IA; el incidente se resuelve igual con la IA caída; los tests de T-32 se reescriben a este comportamiento; `./mvnw test` en verde.
 
-- [ ] **T-68 · Aprobar e indexar una solución** — RF-13
+- [x] **T-68 · Aprobar e indexar una solución** — RF-13
   **Hecho cuando:** `POST /api/incidents/{id}/solution/approval` indexa la solución y la pasa a `INDEXED` con `indexed = true` y evento `INDEXED` del supervisor; si la IA falla sigue `PENDING_REVIEW`, registra `INDEXING_FAILED` y se puede aprobar de nuevo; un técnico recibe 403 y una solución ya decidida o un incidente no Resuelto recibe 409; mientras no esté aprobada no aparece como caso similar; sustituye a `index/retry` (se retira ese endpoint y se reescriben los tests de T-33); `./mvnw test` en verde.
 
-- [ ] **T-69 · Rechazar una solución** — RF-13
+- [x] **T-69 · Rechazar una solución** — RF-13
   **Hecho cuando:** `POST /api/incidents/{id}/solution/rejection` pasa la solución a `REJECTED` y registra `SOLUTION_REJECTED` con el supervisor; no se indexa ni se recupera nunca como caso similar; un técnico recibe 403 y una solución ya decidida 409; `./mvnw test` en verde.
 
 - [ ] **T-70 · Contar y filtrar las soluciones por revisar** — RF-8, RF-16
