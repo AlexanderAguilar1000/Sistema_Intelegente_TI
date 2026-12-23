@@ -32,9 +32,10 @@ def incident_id() -> Iterator[int]:
         ).fetchone()[0]
         new_id = conn.execute(
             "INSERT INTO incidents (title, description, status, classification_status, "
-            "type, priority, area, created_by, assigned_to, solution, indexed, closed_at) "
+            "type, priority, area, created_by, assigned_to, solution, indexed, closed_at, "
+            "knowledge_status) "
             "VALUES ('t', 'd', 'RESOLVED', 'AI_CLASSIFIED', 'BUG', 'HIGH', 'APPLICATIONS', "
-            "%s, %s, %s, FALSE, now()) RETURNING id",
+            "%s, %s, %s, FALSE, now(), 'PENDING_REVIEW') RETURNING id",
             (user_id, user_id, "s" * 40),
         ).fetchone()[0]
     yield new_id

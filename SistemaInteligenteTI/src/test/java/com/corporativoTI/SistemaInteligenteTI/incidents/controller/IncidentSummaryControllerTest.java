@@ -117,6 +117,15 @@ class IncidentSummaryControllerTest {
         incidentRepository.save(incident);
     }
 
+    private void createRejected(Priority priority) {
+        Incident incident = newIncident(IncidentStatus.RESOLVED, priority);
+        incident.setAssignedTo(technician);
+        incident.setSolution(SOLUTION);
+        incident.setClosedAt(YESTERDAY);
+        incident.markSolutionRejected();
+        incidentRepository.save(incident);
+    }
+
     private void createClosedWithoutSolution(Priority priority) {
         Incident incident = newIncident(IncidentStatus.CLOSED_WITHOUT_SOLUTION, priority);
         incident.setAssignedTo(technician);
@@ -150,12 +159,12 @@ class IncidentSummaryControllerTest {
     }
 
     private static Map<String, Integer> actionCounts(
-            int unassigned, int highPriorityOpen, int pendingClassification, int unindexed) {
+            int unassigned, int highPriorityOpen, int pendingClassification, int pendingReview) {
         return Map.of(
                 "unassigned", unassigned,
                 "highPriorityOpen", highPriorityOpen,
                 "pendingClassification", pendingClassification,
-                "unindexed", unindexed);
+                "pendingReview", pendingReview);
     }
 
     private static Map<String, Integer> distribution(int high, int medium, int low) {
@@ -189,12 +198,14 @@ class IncidentSummaryControllerTest {
     }
 
     @Test
-    void unindexedCountsOnlyResolvedLeftOutOfTheHistory() throws Exception {
+    void pendingReviewCountsOnlyResolvedWithTheSolutionAwaitingTheSupervisor() throws Exception {
         Map<String, Integer> before = section("actionCounts");
 
         createResolved(Priority.LOW, false);
         createResolved(Priority.LOW, false);
+        // Ya decididas: indexada y rechazada no son una tarea pendiente.
         createResolved(Priority.LOW, true);
+        createRejected(Priority.LOW);
         // Cerrado sin solución: nunca se indexa y no es una tarea pendiente.
         createClosedWithoutSolution(Priority.LOW);
 
@@ -226,7 +237,7 @@ class IncidentSummaryControllerTest {
         assertEquals(NOW.toString(), JsonPath.<String>read(body, "$.generatedAt"));
         Map<String, Object> actionCounts = JsonPath.read(body, "$.actionCounts");
         assertEquals(
-                Set.of("unassigned", "highPriorityOpen", "pendingClassification", "unindexed"),
+                Set.of("unassigned", "highPriorityOpen", "pendingClassification", "pendingReview"),
                 actionCounts.keySet());
         Map<String, Object> distribution = JsonPath.read(body, "$.priorityDistribution");
         assertEquals(Set.of("HIGH", "MEDIUM", "LOW"), distribution.keySet());

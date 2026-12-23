@@ -5,4 +5,4 @@ public record ActionCountsResponse(
         long unassigned,
         long highPriorityOpen,
         long pendingClassification,
-        long unindexed) {}
+        long pendingReview) {}

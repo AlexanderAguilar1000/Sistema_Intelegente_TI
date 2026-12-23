@@ -238,10 +238,10 @@ Decisión D23 del plan. Nace de que hoy la solución del técnico se indexa sola
 - [x] **T-69 · Rechazar una solución** — RF-13
   **Hecho cuando:** `POST /api/incidents/{id}/solution/rejection` pasa la solución a `REJECTED` y registra `SOLUTION_REJECTED` con el supervisor; no se indexa ni se recupera nunca como caso similar; un técnico recibe 403 y una solución ya decidida 409; `./mvnw test` en verde.
 
-- [ ] **T-70 · Contar y filtrar las soluciones por revisar** — RF-8, RF-16
+- [x] **T-70 · Contar y filtrar las soluciones por revisar** — RF-8, RF-16
   **Hecho cuando:** el listado filtra con `pendingReview=true` los Resueltos con la solución pendiente (el parámetro `unindexed` desaparece) y `GET /api/incidents/summary` devuelve `actionCounts.pendingReview` con ese mismo conteo, sin incluir las indexadas ni las rechazadas; tests.
 
-- [ ] **T-71 · Comprobar que las soluciones recuperadas viajan como datos** — RNF-5, RF-13
+- [x] **T-71 · Comprobar que las soluciones recuperadas viajan como datos** — RNF-5, RF-13
   **Hecho cuando:** un test del servicio de IA comprueba que las soluciones de los casos similares aparecen delimitadas en el prompt de la recomendación y acompañadas de la instrucción de no obedecer lo que contengan; si no se cumple, se corrige en `recommendation_service`; `pytest` en verde.
 
 - [ ] **T-72 · Soluciones por revisar en el Panel y el listado** — RF-8, RF-16

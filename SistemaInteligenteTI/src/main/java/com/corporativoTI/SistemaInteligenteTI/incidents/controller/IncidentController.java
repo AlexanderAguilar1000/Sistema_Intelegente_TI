@@ -67,7 +67,7 @@ public class IncidentController {
             @RequestParam(required = false) IncidentStatus status,
             @RequestParam(required = false) ClassificationFilter classification,//para que clasifique los pendientes
             @RequestParam(defaultValue = "false") boolean unassigned,
-            @RequestParam(defaultValue = "false") boolean unindexed,
+            @RequestParam(defaultValue = "false") boolean pendingReview,
             @RequestParam(defaultValue = "false") boolean open,
             @RequestParam(name = "q", required = false) String query,
             @RequestParam(required = false) IncidentView view,//le envio el filtro ACTIVO , FINALIZADO o TODOS
@@ -75,7 +75,7 @@ public class IncidentController {
             @RequestParam(defaultValue = "20") int size) {
         IncidentListFilter filter =
                 new IncidentListFilter(
-                        priority, status, classification, unassigned, unindexed, open, query, view);
+                        priority, status, classification, unassigned, pendingReview, open, query, view);
         return incidentService.listIncidents(activeUser, filter, page, size);
     }
 

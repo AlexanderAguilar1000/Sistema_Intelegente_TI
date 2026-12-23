@@ -60,15 +60,18 @@ class Seed:
         if status == "RESOLVED":
             sql = (
                 "INSERT INTO incidents (title, description, status, classification_status, "
-                "type, priority, area, created_by, assigned_to, solution, indexed, closed_at) "
+                "type, priority, area, created_by, assigned_to, solution, indexed, closed_at, "
+                "knowledge_status) "
                 "VALUES (%s, 'descripción', 'RESOLVED', 'AI_CLASSIFIED', 'BUG', 'HIGH', "
-                "'APPLICATIONS', %s, %s, %s, %s, now()) RETURNING id"
+                "'APPLICATIONS', %s, %s, %s, %s, now(), "
+                "CASE WHEN %s THEN 'INDEXED' ELSE 'PENDING_REVIEW' END) RETURNING id"
             )
             params: tuple[object, ...] = (
                 title,
                 self._user_id,
                 self._user_id,
                 SOLUTION,
+                indexed,
                 indexed,
             )
         else:  # IN_PROGRESS: sin solución ni cierre
@@ -78,7 +81,8 @@ class Seed:
                 "VALUES (%s, 'descripción', 'IN_PROGRESS', 'AI_CLASSIFIED', 'BUG', 'HIGH', "
                 "'APPLICATIONS', %s, %s, %s) RETURNING id"
             )
-            params = (title, self._user_id, self._user_id, indexed)
+            # indexed = true exige knowledge_status = INDEXED, solo posible en Resuelto
+            params = (title, self._user_id, self._user_id, False)
         incident_id = self._conn.execute(sql, params).fetchone()[0]
         self.incident_ids.append(incident_id)
         if cosine is not None:

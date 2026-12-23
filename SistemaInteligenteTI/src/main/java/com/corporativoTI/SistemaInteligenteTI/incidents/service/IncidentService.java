@@ -257,8 +257,8 @@ public class IncidentService {
         if (filter.unassigned()) {
             conditions.add(IncidentSpecifications.unassigned());
         }
-        if (filter.unindexed()) {
-            conditions.add(IncidentSpecifications.unindexed());
+        if (filter.pendingReview()) {
+            conditions.add(IncidentSpecifications.pendingReview());
         }
         if (filter.open()) {
             conditions.add(IncidentSpecifications.open());

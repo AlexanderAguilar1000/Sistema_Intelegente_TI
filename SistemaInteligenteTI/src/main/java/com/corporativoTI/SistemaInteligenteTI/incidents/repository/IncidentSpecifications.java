@@ -4,6 +4,7 @@ import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.KnowledgeStatus;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.Expression;
@@ -107,18 +108,18 @@ public final class IncidentSpecifications {
     }
 
     /**
-     * Incidentes sin indexar: Resueltos que quedaron fuera del histórico que consulta la IA
-     * (RF-13).
+     * Soluciones por revisar: Resueltos cuya solución espera la decisión del supervisor (RF-13,
+     * D23). Las indexadas y las rechazadas ya están decididas y no cuentan.
      *
-     * <p>SQL: {@code status = 'RESOLVED' AND indexed = FALSE}
+     * <p>SQL: {@code status = 'RESOLVED' AND knowledge_status = 'PENDING_REVIEW'}
      *
      * @return la condición
      */
-    public static Specification<Incident> unindexed() {
+    public static Specification<Incident> pendingReview() {
         return (root, query, builder) ->
                 builder.and(
                         builder.equal(root.get("status"), IncidentStatus.RESOLVED),
-                        builder.isFalse(root.get("indexed")));
+                        builder.equal(root.get("knowledgeStatus"), KnowledgeStatus.PENDING_REVIEW));
     }
 
     /**

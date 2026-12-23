@@ -20,6 +20,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClassificationStat
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.ClosureReason;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.Incident;
 import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
+import com.corporativoTI.SistemaInteligenteTI.incidents.model.KnowledgeStatus;
 import com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentRepository;
 import com.corporativoTI.SistemaInteligenteTI.users.model.Role;
 import com.corporativoTI.SistemaInteligenteTI.users.model.User;
@@ -125,6 +126,12 @@ class IncidentListFilterTest {
         return incidentRepository.save(incident);
     }
 
+    private Incident createRejected(String title, Priority priority) {
+        Incident incident = newIncident(title, IncidentStatus.RESOLVED, technicianA, priority);
+        incident.markSolutionRejected();
+        return incidentRepository.save(incident);
+    }
+
     /** Código visible del incidente, tal como lo muestra la interfaz. */
     private static String codeOf(long id) {
         int year = CREATED_AT.atZone(ZoneId.systemDefault()).getYear();
@@ -203,28 +210,43 @@ class IncidentListFilterTest {
     }
 
     @Test
-    void unindexedMeansResolvedAndOutOfTheHistory() throws Exception {
-        createResolved("T47 sin indexar", false, Priority.LOW);
-        createResolved("T47 indexado", true, Priority.LOW);
+    void pendingReviewMeansResolvedWithTheSolutionAwaitingTheSupervisor() throws Exception {
+        createResolved("T70 por revisar", false, Priority.LOW);
+        createResolved("T70 indexada", true, Priority.LOW);
+        createRejected("T70 rechazada", Priority.LOW);
         create(
-                "T47 cerrado sin solución",
+                "T70 cerrado sin solución",
                 IncidentStatus.CLOSED_WITHOUT_SOLUTION,
                 technicianA,
                 Priority.LOW);
 
-        listAs(supervisor, "unindexed", "true")
+        listAs(supervisor, "pendingReview", "true")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.incidents[*].title", hasItem("T47 sin indexar")))
-                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T47 indexado"))))
+                .andExpect(jsonPath("$.incidents[*].title", hasItem("T70 por revisar")))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T70 indexada"))))
+                .andExpect(jsonPath("$.incidents[*].title", not(hasItem("T70 rechazada"))))
                 .andExpect(
-                        jsonPath("$.incidents[*].title", not(hasItem("T47 cerrado sin solución"))))
+                        jsonPath("$.incidents[*].title", not(hasItem("T70 cerrado sin solución"))))
                 .andExpect(
                         jsonPath("$.totalElements")
                                 .value(
                                         countInDatabase(
                                                 i ->
                                                         i.getStatus() == IncidentStatus.RESOLVED
-                                                                && !i.isIndexed())));
+                                                                && i.getKnowledgeStatus()
+                                                                        == KnowledgeStatus
+                                                                                .PENDING_REVIEW)));
+    }
+
+    @Test
+    void technicianPendingReviewFilterStaysWithinItsOwnIncidents() throws Exception {
+        createResolved("T70 mía por revisar", false, Priority.LOW);
+        Incident other = newIncident("T70 ajena", IncidentStatus.RESOLVED, technicianB, Priority.LOW);
+        incidentRepository.save(other);
+
+        listAs(technicianA, "pendingReview", "true")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidents[*].title", contains("T70 mía por revisar")));
     }
 
     @Test
@@ -315,7 +337,7 @@ class IncidentListFilterTest {
         create("T47 asignado", IncidentStatus.ASSIGNED, technicianA, Priority.LOW);
         createResolved("T47 indexado", true, Priority.LOW);
 
-        listAs(technicianA, "unassigned", "false", "unindexed", "false", "open", "false", "q", "   ")
+        listAs(technicianA, "unassigned", "false", "pendingReview", "false", "open", "false", "q", "   ")
                 .andExpect(status().isOk())
                 .andExpect(
                         jsonPath(
@@ -390,7 +412,7 @@ class IncidentListFilterTest {
         listAs(
                         supervisor,
                         "status", "RESOLVED",
-                        "unindexed", "true",
+                        "pendingReview", "true",
                         "priority", "HIGH",
                         "q", "combo wvk")
                 .andExpect(status().isOk())
@@ -451,7 +473,7 @@ class IncidentListFilterTest {
         "status, OPEN",
         "classification, AI_CLASSIFIED",
         "unassigned, quizas",
-        "unindexed, 2",
+        "pendingReview, 2",
         "open, quizas",
     })
     void invalidFilterValueIsRejectedWith422(String name, String value) throws Exception {

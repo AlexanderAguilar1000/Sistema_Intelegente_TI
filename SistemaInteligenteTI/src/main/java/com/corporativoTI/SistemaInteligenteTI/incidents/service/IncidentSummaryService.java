@@ -4,7 +4,7 @@ import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.Incide
 import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications.open;
 import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications.pendingClassification;
 import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications.unassigned;
-import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications.unindexed;
+import static com.corporativoTI.SistemaInteligenteTI.incidents.repository.IncidentSpecifications.pendingReview;
 
 import com.corporativoTI.SistemaInteligenteTI.catalog.model.Priority;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ActionCountsResponse;
@@ -57,7 +57,7 @@ public class IncidentSummaryService {
                         count(unassigned()),//catidad de no asignado
                         priorityDistribution.get(Priority.HIGH),//incidentes con prioridad alta
                         count(pendingClassification()),//cantidad de pendiente de clasificación 
-                        count(unindexed()));//cantidad de no indexado
+                        count(pendingReview()));//soluciones pendientes de revisión del supervisor
         Instant now = clock.instant();
         return new IncidentSummaryResponse(
                 now,

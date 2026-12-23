@@ -8,7 +8,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.model.IncidentStatus;
  * texto en blanco significa que ese filtro no se aplica.
  *
  * @param unassigned solo los registrados y ya clasificados
- * @param unindexed solo los resueltos que quedaron fuera del histórico
+ * @param pendingReview solo los resueltos con la solución pendiente de revisión del supervisor
  * @param open solo los incidentes abiertos, es decir, ni Resueltos ni Cerrados
  * @param query texto a buscar en el título o el código
  * @param view vista del listado; nula equivale a {@link IncidentView#ALL}
@@ -18,7 +18,7 @@ public record IncidentListFilter(
         IncidentStatus status,
         ClassificationFilter classification,
         boolean unassigned,
-        boolean unindexed,
+        boolean pendingReview,
         boolean open,
         String query,
         IncidentView view) {}
