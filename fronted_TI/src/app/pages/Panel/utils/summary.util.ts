@@ -20,10 +20,10 @@ const CARDS: CardDefinition[] = [
   { field: 'unassigned', label: 'Sin asignar', icon: 'clipboard-list', tone: 'blue', filters: { unassigned: true } },
   { field: 'highPriorityOpen', label: 'Alta prioridad', icon: 'alert-circle', tone: 'red', filters: { priority: 'Alta', open: true } },
   { field: 'pendingClassification', label: 'Pendientes de clasificación', icon: 'activity', tone: 'amber', filters: { pendingClassification: true } },
-  { field: 'unindexed', label: 'Sin indexar', icon: 'shield-check', tone: 'green', filters: { unindexed: true } },
+  { field: 'pendingReview', label: 'Soluciones por revisar', icon: 'shield-check', tone: 'green', filters: { pendingReview: true } },
 ];
 
-/** Parámetros del enlace: la pestaña que contiene los resultados del filtro (Sin indexar → Finalizados). */
+/** Parámetros del enlace: la pestaña que contiene los resultados del filtro (Soluciones por revisar → Finalizados). */
 function linkParams(filters: Partial<IncidentFilters>): Params {
   const full = { ...DEFAULT_FILTERS, ...filters };
   return filtersToParams({ ...full, view: deduceView(full) });

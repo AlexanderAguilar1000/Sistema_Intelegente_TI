@@ -6,7 +6,7 @@ export interface ActionCountsApiResponse {
   unassigned: number;
   highPriorityOpen: number;
   pendingClassification: number;
-  unindexed: number;
+  pendingReview: number;
 }
 
 export interface AttentionItemApiResponse {

@@ -179,8 +179,8 @@ describe('IncidenteComponent (filtros en la URL)', () => {
     expect(request.params.has('status')).toBeFalse();
   });
 
-  it('un enlace "sin indexar" abre Finalizados', async () => {
-    await open('/incidentes?unindexed=true');
+  it('un enlace "soluciones por revisar" abre Finalizados', async () => {
+    await open('/incidentes?pendingReview=true');
 
     expect(listRequests()[0].request.params.get('view')).toBe('FINISHED');
     expect(tab('Finalizados').getAttribute('aria-selected')).toBe('true');
@@ -207,12 +207,12 @@ describe('IncidenteComponent (filtros en la URL)', () => {
 
   /** RF-8, RF-16: cada tarjeta del Panel abre la pestaña que contiene lo que cuenta. */
   describe('enlaces del Panel', () => {
-    const counts = { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, unindexed: 3 };
+    const counts = { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, pendingReview: 3 };
     const cases: [string, string, string, Record<string, string>][] = [
       ['Sin asignar', 'Activos', 'ACTIVE', { unassigned: 'true' }],
       ['Alta prioridad', 'Activos', 'ACTIVE', { priority: 'HIGH', open: 'true' }],
       ['Pendientes de clasificación', 'Activos', 'ACTIVE', { classification: 'PENDING' }],
-      ['Sin indexar', 'Finalizados', 'FINISHED', { unindexed: 'true' }],
+      ['Soluciones por revisar', 'Finalizados', 'FINISHED', { pendingReview: 'true' }],
     ];
 
     cases.forEach(([label, tabLabel, view, expected], i) => {

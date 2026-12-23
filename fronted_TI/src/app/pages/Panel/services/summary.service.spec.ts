@@ -11,7 +11,7 @@ describe('SummaryService', () => {
 
   const summary: IncidentSummaryApiResponse = {
     generatedAt: '2026-12-14T10:00:00Z',
-    actionCounts: { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, unindexed: 1 },
+    actionCounts: { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, pendingReview: 1 },
     attention: { total: 0, items: [] },
     technicianLoad: [],
     priorityDistribution: { HIGH: 2, MEDIUM: 5, LOW: 3 },

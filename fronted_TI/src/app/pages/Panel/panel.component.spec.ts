@@ -18,7 +18,7 @@ describe('PanelComponent', () => {
 
   const summary: IncidentSummaryApiResponse = {
     generatedAt: '2026-12-14T10:00:00Z',
-    actionCounts: { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, unindexed: 1 },
+    actionCounts: { unassigned: 4, highPriorityOpen: 2, pendingClassification: 1, pendingReview: 1 },
     attention: {
       total: 7,
       items: [
@@ -107,7 +107,7 @@ describe('PanelComponent', () => {
       jasmine.stringContaining('Sin asignar'),
       jasmine.stringContaining('Alta prioridad'),
       jasmine.stringContaining('Pendientes de clasificación'),
-      jasmine.stringContaining('Sin indexar'),
+      jasmine.stringContaining('Soluciones por revisar'),
     ]);
     expect(text('.action-link .value')).toEqual(['04', '02', '01', '01']);
   });
@@ -120,9 +120,9 @@ describe('PanelComponent', () => {
       '/incidentes?unassigned=true',
       '/incidentes?priority=HIGH&open=true',
       '/incidentes?classification=PENDING',
-      '/incidentes?unindexed=true',
+      '/incidentes?pendingReview=true',
     ]);
-    // "Sin indexar" solo tiene resultados en Finalizados: el listado la deduce de este enlace.
+    // "Soluciones por revisar" solo tiene resultados en Finalizados: el listado la deduce de este enlace.
     expect(hrefs[3]).not.toContain('view=ACTIVE');
 
     host().querySelectorAll<HTMLAnchorElement>('.action-link')[1].click();

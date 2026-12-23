@@ -56,6 +56,9 @@ export interface Incident {
   pendingReason?: PendingReason | null;
 }
 
+/** Revisión del supervisor sobre la solución antes de indexarla (RF-13). */
+export type KnowledgeStatus = 'PENDING_REVIEW' | 'INDEXED' | 'REJECTED';
+
 /** Cuerpo de GET /api/incidents/{id} (enums como códigos del backend). */
 export interface IncidentDetailApiResponse {
   id: number;
@@ -75,6 +78,8 @@ export interface IncidentDetailApiResponse {
   assignedAt: string | null;
   startedAt: string | null;
   closedAt: string | null;
+  /** Revisión de la solución (RF-13); nulo mientras el incidente no esté Resuelto. */
+  knowledgeStatus?: string | null;
 }
 
 /** Detalle de un incidente (vista S2). El backend envía ids de usuario, no nombres. */
@@ -89,6 +94,8 @@ export interface IncidentDetail extends Incident {
   assignedAt?: string;
   startedAt?: string;
   closedAt?: string;
+  /** Estado de la solución; solo existe en incidentes Resueltos. */
+  knowledgeStatus?: KnowledgeStatus;
 }
 
 /** Incidente similar usado como referencia (POST /api/incidents/{id}/analysis). `score` va de 0 a 1. */

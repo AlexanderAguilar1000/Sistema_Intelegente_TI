@@ -82,7 +82,7 @@ describe('IncidentService (listado paginado)', () => {
       q: 'correo',
       pendingClassification: true,
       unassigned: true,
-      unindexed: true,
+      pendingReview: true,
     });
 
     const request = expectList('20');
@@ -91,7 +91,7 @@ describe('IncidentService (listado paginado)', () => {
     expect(params.get('q')).toBe('correo');
     expect(params.get('classification')).toBe('PENDING');
     expect(params.get('unassigned')).toBe('true');
-    expect(params.get('unindexed')).toBe('true');
+    expect(params.get('pendingReview')).toBe('true');
     request.flush(pageOf());
   });
 

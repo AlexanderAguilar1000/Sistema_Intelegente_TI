@@ -18,7 +18,7 @@ describe('filtros del listado', () => {
       q: 'correo',
       classification: 'PENDING',
       unassigned: 'true',
-      unindexed: 'true',
+      pendingReview: 'true',
       open: 'true',
     };
 
@@ -32,7 +32,7 @@ describe('filtros del listado', () => {
       q: 'correo',
       pendingClassification: true,
       unassigned: true,
-      unindexed: true,
+      pendingReview: true,
       open: true,
     });
     expect(filtersToParams(filters)).toEqual(params);
@@ -59,7 +59,7 @@ describe('filtros del listado', () => {
     });
 
     it('deduce Finalizados si los filtros solo tienen resultados ahí', () => {
-      expect(read({ unindexed: 'true' }).view).toBe('FINISHED');
+      expect(read({ pendingReview: 'true' }).view).toBe('FINISHED');
       expect(read({ status: 'RESOLVED' }).view).toBe('FINISHED');
       expect(read({ status: 'CLOSED_WITHOUT_SOLUTION' }).view).toBe('FINISHED');
       expect(read({ status: 'IN_PROGRESS' }).view).toBe('ACTIVE');
@@ -78,7 +78,7 @@ describe('filtros del listado', () => {
 
     it('en la URL omite la vista cuando coincide con la deducida', () => {
       expect(filtersToParams({ ...DEFAULT_FILTERS, view: 'ACTIVE' })).toEqual({});
-      expect(filtersToParams({ ...DEFAULT_FILTERS, view: 'FINISHED', unindexed: true })).toEqual({ unindexed: 'true' });
+      expect(filtersToParams({ ...DEFAULT_FILTERS, view: 'FINISHED', pendingReview: true })).toEqual({ pendingReview: 'true' });
       expect(filtersToParams({ ...DEFAULT_FILTERS, view: 'FINISHED' })).toEqual({ view: 'FINISHED' });
       expect(filtersToParams({ ...DEFAULT_FILTERS, view: 'ALL' })).toEqual({ view: 'ALL' });
     });

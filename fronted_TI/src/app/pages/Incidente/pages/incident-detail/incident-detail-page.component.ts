@@ -40,6 +40,7 @@ export class IncidentDetailPageComponent {
   analyzing = signal(false);
   analysis = signal<IncidentAnalysis | null>(null);
   analysisError = signal<string | null>(null);
+  reviewError = signal<string | null>(null);
   /** Detalle devuelto por el PATCH de clasificación; tiene prioridad sobre el cargado hasta cambiar de ruta. */
   private updated = signal<IncidentDetail | null>(null);
 
@@ -53,6 +54,7 @@ export class IncidentDetailPageComponent {
         this.aiOpen.set(false);
         this.analysis.set(null);
         this.analysisError.set(null);
+        this.reviewError.set(null);
       }),
       switchMap((id) =>
         this.service.getDetail(id).pipe(
@@ -82,6 +84,63 @@ export class IncidentDetailPageComponent {
   canAnalyze = computed(() => this.isTech() && (this.status() === 'Asignado' || this.status() === 'En progreso'));
   canResolve = computed(() => this.isTech() && this.status() === 'En progreso');
   canClose = computed(() => this.canAnalyze());
+
+  // --- Revisión de la solución (RF-13): solo el supervisor decide; el estado lo manda el backend ---
+  reviewing = signal(false);
+  knowledgeStatus = computed(() => this.incident()?.knowledgeStatus);
+  isSupervisor = computed(() => this.auth.activeUser()?.role === 'Supervisor');
+  showSolutionReview = computed(() => this.status() === 'Resuelto' && !!this.knowledgeStatus());
+  canReview = computed(() => this.isSupervisor() && this.showSolutionReview() && this.knowledgeStatus() === 'PENDING_REVIEW');
+  knowledgeLabel = computed(() => {
+    switch (this.knowledgeStatus()) {
+      case 'PENDING_REVIEW':
+        return 'Pendiente de revisión';
+      case 'INDEXED':
+        return 'Aprobada e indexada';
+      case 'REJECTED':
+        return 'Rechazada';
+      default:
+        return '';
+    }
+  });
+
+  approveSolution(): void {
+    const inc = this.incident();
+    if (!inc || this.reviewing()) return;
+    this.reviewing.set(true);
+    this.reviewError.set(null);
+    this.service.approveSolution(inc.id).subscribe({
+      next: (detail) => {
+        this.updated.set(detail);
+        // Con la IA caída el backend deja la solución pendiente: se avisa y se puede aprobar de nuevo.
+        if (detail.knowledgeStatus === 'PENDING_REVIEW') {
+          this.reviewError.set('No se pudo indexar la solución. Puedes intentar aprobarla de nuevo.');
+        }
+        this.reviewing.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.reviewError.set(err.error?.message ?? 'No se pudo aprobar la solución.');
+        this.reviewing.set(false);
+      },
+    });
+  }
+
+  rejectSolution(): void {
+    const inc = this.incident();
+    if (!inc || this.reviewing()) return;
+    this.reviewing.set(true);
+    this.reviewError.set(null);
+    this.service.rejectSolution(inc.id).subscribe({
+      next: (detail) => {
+        this.updated.set(detail);
+        this.reviewing.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.reviewError.set(err.error?.message ?? 'No se pudo rechazar la solución.');
+        this.reviewing.set(false);
+      },
+    });
+  }
 
 
   startWork(): void {

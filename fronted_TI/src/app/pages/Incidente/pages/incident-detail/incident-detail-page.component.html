@@ -97,6 +97,31 @@
 
     <app-incident-outcome [incident]="inc" [resolverName]="assignedToName()" />
 
+    @if (showSolutionReview()) {
+      <section class="card review" aria-label="Revisión de la solución">
+        <div class="card-header review-header">
+          <h2>Revisión de la solución</h2>
+          <span class="review-badge" [attr.data-status]="knowledgeStatus()">{{ knowledgeLabel() }}</span>
+        </div>
+        <div class="card-body review-body">
+          @if (canReview()) {
+            <p class="info">Revisa la solución del técnico. Solo las soluciones aprobadas se usan como referencia en futuras recomendaciones.</p>
+          }
+          @if (reviewError(); as msg) {
+            <p class="review-alert" role="alert">{{ msg }}</p>
+          }
+          @if (canReview()) {
+            <div class="actions review-actions">
+              <button type="button" class="btn btn-primary" [disabled]="reviewing()" (click)="approveSolution()">
+                {{ reviewing() ? 'Procesando…' : 'Aprobar e indexar' }}
+              </button>
+              <button type="button" class="btn btn-danger" [disabled]="reviewing()" (click)="rejectSolution()">Rechazar</button>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
     <div class="detail-grid" [class.single]="isTech() && isFinal()">
       <div class="left-col">
         <app-incident-summary [incident]="inc" />
@@ -111,7 +136,7 @@
           <div class="card-header"><h2>Acciones del supervisor</h2></div>
           <div class="card-body">
             <p class="info">
-              Puedes corregir la clasificación, asignar al técnico del área responsable y relanzar la indexación. El estado cambia
+              Puedes corregir la clasificación, asignar al técnico del área responsable y aprobar o rechazar las soluciones resueltas. El estado cambia
               automáticamente por las acciones del técnico.
             </p>
           </div>

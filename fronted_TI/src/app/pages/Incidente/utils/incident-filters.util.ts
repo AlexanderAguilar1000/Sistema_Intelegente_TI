@@ -14,7 +14,7 @@ export interface IncidentFilters {
   q: string;
   pendingClassification: boolean;
   unassigned: boolean;
-  unindexed: boolean;
+  pendingReview: boolean;
   /** Ni Resueltos ni Cerrados. */
   open: boolean;
 }
@@ -27,7 +27,7 @@ export const DEFAULT_FILTERS: IncidentFilters = {
   q: '',
   pendingClassification: false,
   unassigned: false,
-  unindexed: false,
+  pendingReview: false,
   open: false,
 };
 
@@ -49,10 +49,10 @@ export function statusesOf(view: IncidentView): IncidentStatus[] {
 
 /**
  * Pestaña que contiene los resultados de unos filtros cuando la URL no indica ninguna: Finalizados
- * para "sin indexar" o un estado terminal (así los enlaces del Panel abren la pestaña correcta).
+ * para "soluciones por revisar" o un estado terminal (así los enlaces del Panel abren la pestaña correcta).
  */
-export function deduceView(filters: Pick<IncidentFilters, 'status' | 'unindexed'>): IncidentView {
-  const finished = filters.unindexed || (filters.status !== 'all' && FINISHED_STATUSES.includes(filters.status));
+export function deduceView(filters: Pick<IncidentFilters, 'status' | 'pendingReview'>): IncidentView {
+  const finished = filters.pendingReview || (filters.status !== 'all' && FINISHED_STATUSES.includes(filters.status));
   return finished ? 'FINISHED' : 'ACTIVE';
 }
 
@@ -70,17 +70,17 @@ function labelOf<T extends string>(labels: Record<string, T>, code: string | nul
 export function filtersFromParams(params: ParamMap): IncidentFilters {
   const page = Number(params.get('page'));
   const status = labelOf(STATUS_LABEL, params.get('status'));
-  const unindexed = params.get('unindexed') === 'true';
+  const pendingReview = params.get('pendingReview') === 'true';
   const view = params.get('view');
   return {
-    view: view && VIEWS.includes(view as IncidentView) ? (view as IncidentView) : deduceView({ status, unindexed }),
+    view: view && VIEWS.includes(view as IncidentView) ? (view as IncidentView) : deduceView({ status, pendingReview }),
     page: Number.isInteger(page) && page > 0 ? page : 0,
     priority: labelOf(PRIORITY_LABEL, params.get('priority')),
     status,
     q: params.get('q')?.trim() ?? '',
     pendingClassification: params.get('classification') === 'PENDING',
     unassigned: params.get('unassigned') === 'true',
-    unindexed,
+    pendingReview,
     open: params.get('open') === 'true',
   };
 }
@@ -98,7 +98,7 @@ export function filtersToParams(filters: IncidentFilters): Params {
   if (filters.q) params['q'] = filters.q;
   if (filters.pendingClassification) params['classification'] = 'PENDING';
   if (filters.unassigned) params['unassigned'] = 'true';
-  if (filters.unindexed) params['unindexed'] = 'true';
+  if (filters.pendingReview) params['pendingReview'] = 'true';
   if (filters.open) params['open'] = 'true';
   // La pestaña solo se escribe si no es la que se deduciría de los demás filtros.
   if (filters.view !== deduceView(filters)) params['view'] = filters.view;

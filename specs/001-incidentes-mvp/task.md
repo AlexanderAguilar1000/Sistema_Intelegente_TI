@@ -244,10 +244,10 @@ Decisión D23 del plan. Nace de que hoy la solución del técnico se indexa sola
 - [x] **T-71 · Comprobar que las soluciones recuperadas viajan como datos** — RNF-5, RF-13
   **Hecho cuando:** un test del servicio de IA comprueba que las soluciones de los casos similares aparecen delimitadas en el prompt de la recomendación y acompañadas de la instrucción de no obedecer lo que contengan; si no se cumple, se corrige en `recommendation_service`; `pytest` en verde.
 
-- [ ] **T-72 · Soluciones por revisar en el Panel y el listado** — RF-8, RF-16
+- [x] **T-72 · Soluciones por revisar en el Panel y el listado** — RF-8, RF-16
   **Hecho cuando:** la tarjeta "Sin indexar" pasa a "Soluciones por revisar", abre Finalizados con `pendingReview=true` y muestra tantos incidentes como cuenta; el chip del listado, la URL y la deducción de la vista usan el filtro nuevo; `npm test` en verde.
 
-- [ ] **T-73 · Aprobar o rechazar la solución desde el detalle** — RF-13
+- [x] **T-73 · Aprobar o rechazar la solución desde el detalle** — RF-13
   **Hecho cuando:** el detalle de un incidente Resuelto muestra el estado de su solución; el supervisor ve "Aprobar e indexar" y "Rechazar" solo mientras esté pendiente de revisión y el técnico no los ve; si la aprobación falla aparece el aviso y el botón sigue disponible; `npm test` en verde.
 
 ## Bloque 7 — Cierre

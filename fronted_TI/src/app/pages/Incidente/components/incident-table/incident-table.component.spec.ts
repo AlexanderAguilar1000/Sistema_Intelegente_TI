@@ -136,15 +136,15 @@ describe('IncidentTableComponent (paginación y filtros)', () => {
 
   it('deja ver y quitar los filtros que no tienen desplegable', () => {
     render([incident], 0, 1, 1);
-    setFilters({ pendingClassification: true, unassigned: true, unindexed: true, open: true });
+    setFilters({ pendingClassification: true, unassigned: true, pendingReview: true, open: true });
 
     expect(element.querySelectorAll('.chip').length).toBe(4);
     button('Quitar filtro Sin asignar').click();
     button('Quitar filtro Solo abiertos').click();
 
     expect(changes).toEqual([
-      { ...DEFAULT_FILTERS, pendingClassification: true, unindexed: true, open: true },
-      { ...DEFAULT_FILTERS, pendingClassification: true, unassigned: true, unindexed: true },
+      { ...DEFAULT_FILTERS, pendingClassification: true, pendingReview: true, open: true },
+      { ...DEFAULT_FILTERS, pendingClassification: true, unassigned: true, pendingReview: true },
     ]);
   });
 

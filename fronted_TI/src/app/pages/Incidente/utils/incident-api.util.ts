@@ -4,6 +4,7 @@ import {
   IncidentDetail,
   IncidentDetailApiResponse,
   IncidentStatus,
+  KnowledgeStatus,
   IncidentType,
   PendingReason,
   Priority,
@@ -107,5 +108,6 @@ export function toIncidentDetail(dto: IncidentDetailApiResponse): IncidentDetail
     assignedAt: dto.assignedAt ?? undefined,
     startedAt: dto.startedAt ?? undefined,
     closedAt: dto.closedAt ?? undefined,
+    knowledgeStatus: (dto.knowledgeStatus as KnowledgeStatus | null | undefined) ?? undefined,
   };
 }

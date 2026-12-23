@@ -137,6 +137,16 @@ export class IncidentService {
     );
   }
 
+  /** POST /api/incidents/{id}/solution/approval: solo supervisor. Si la IA falla el detalle vuelve aún pendiente. */
+  approveSolution(id: number): Observable<IncidentDetail> {
+    return this.http.post<IncidentDetailApiResponse>(`/api/incidents/${id}/solution/approval`, {}).pipe(map(toIncidentDetail));
+  }
+
+  /** POST /api/incidents/{id}/solution/rejection: solo supervisor. La solución no se indexa nunca. */
+  rejectSolution(id: number): Observable<IncidentDetail> {
+    return this.http.post<IncidentDetailApiResponse>(`/api/incidents/${id}/solution/rejection`, {}).pipe(map(toIncidentDetail));
+  }
+
   /** POST /api/incidents/{id}/analysis: pasos de diagnóstico y casos similares generados por IA. */
   analyzeIncident(id: number): Observable<IncidentAnalysis> {
     return this.http.post<IncidentAnalysis>(`/api/incidents/${id}/analysis`, {});

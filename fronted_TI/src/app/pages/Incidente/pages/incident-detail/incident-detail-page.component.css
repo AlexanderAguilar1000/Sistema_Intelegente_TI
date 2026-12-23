@@ -56,6 +56,16 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.04em; color
 .card-body { padding: 24px; }
 .info { margin: 0; font-size: 14px; line-height: 1.7; color: #637083; }
 
+/* Revisión de la solución: separada del resultado y del bloque de detalle */
+.review { margin-bottom: 32px; }
+.review-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.review-body { display: flex; flex-direction: column; gap: 16px; }
+.review-actions { justify-content: flex-start; padding-top: 4px; }
+.review-badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #fff6e3; color: #a86600; border: 1px solid #f1dba8; }
+.review-badge[data-status='INDEXED'] { background: #eaf7f0; color: #1f7a45; border-color: #bfe3cd; }
+.review-badge[data-status='REJECTED'] { background: #fdf1f1; color: #c62f2f; border-color: #efc2c2; }
+.review-alert { margin: 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; background: #fdf1f1; color: #a82424; border: 1px solid #efc2c2; }
+
 .empty-state { display: flex; justify-content: center; padding: 64px; color: #637083; font-size: 14px; }
 
 @media (max-width: 1100px) { .page-wrap { padding: 28px 22px; } }
