@@ -22,6 +22,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRegistrationResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRetryResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
 import com.corporativoTI.SistemaInteligenteTI.incidents.exception.ClassificationNotPendingException;
@@ -107,10 +108,10 @@ public class IncidentService {
     /**
      * Reintenta la clasificación con la IA de un incidente pendiente, solo el supervisor (RF-4). Si
      * la IA responde con valores válidos queda clasificado; si vuelve a fallar sigue pendiente y la
-     * petición no falla (D11).
+     * petición no falla (D11): la respuesta indica el motivo en {@code pendingReason} (D22).
      */
     @Transactional
-    public IncidentDetailResponse retryClassification(User activeUser, Long id) {
+    public IncidentRetryResponse retryClassification(User activeUser, Long id) {
         roleGuard.requireSupervisor(activeUser);//verifica que el rol sea supervisor 
         Incident incident =
                 incidentRepository.findById(id).orElseThrow(() -> new IncidentNotFoundException(id));//extraigo el id del incidente 
@@ -121,31 +122,23 @@ public class IncidentService {
             throw new ClassificationNotPendingException(id);
         }
         auditService.record(id, IncidentEventAction.CLASSIFICATION_RETRIED, activeUser);//guarda el intento de clasificación en la base de datos 
-        boolean classified = classifyWithAi(incident);//llama al metodo classifyWithAI que es el metodo que se encuentra en AIClient 
-                                                      //esta función se conecta coon python  y ahi clasifica
+        PendingReason pendingReason = classifyWithAiReason(incident);//llama a la IA (AiClient), que se conecta con python y ahi clasifica
         //Lo guarda en la base de datos  , si sale error lo guarda como pendiente  y muestra el error , si no guarda la clasificación 
         auditService.record(
                 id,
-                classified
+                pendingReason == null
                         ? IncidentEventAction.AI_CLASSIFIED
                         : IncidentEventAction.CLASSIFICATION_FAILED,
                 null);
-        return toDetailResponse(incidentRepository.save(incident));//guarda en la base de datos  y devuelve este oobjeto json 
+        //guarda en la base de datos  y devuelve este oobjeto json , con el motivo si sigue pendiente
+        return toRetryResponse(incidentRepository.save(incident), pendingReason);
     }
 
     /**
      * Pide la clasificación a la IA y, solo si trae los tres valores válidos del catálogo, la
      * aplica. Cualquier otro resultado deja el incidente pendiente: nunca se propaga un fallo.
      *
-     * @return {@code true} si el incidente quedó clasificado
-     */
-    private boolean classifyWithAi(Incident incident) {
-        return classifyWithAiReason(incident) == null;
-    }
-
-    /**
-     * Igual que {@link #classifyWithAi}, pero devuelve el motivo del pendiente: {@code null} si
-     * quedó clasificado (D22).
+     * @return el motivo del pendiente, o {@code null} si el incidente quedó clasificado (D22)
      */
     private PendingReason classifyWithAiReason(Incident incident) {
         AiResult<ClassificationResponse> result =
@@ -529,6 +522,32 @@ public class IncidentService {
                 incident.getClosedAt(),
                 incident.isIndexed(),
                 incident.getKnowledgeStatus() == null ? null : incident.getKnowledgeStatus().name());
+    }
+
+    private static IncidentRetryResponse toRetryResponse(
+            Incident incident, PendingReason pendingReason) {
+        IncidentDetailResponse base = toDetailResponse(incident);
+        return new IncidentRetryResponse(
+                base.id(),
+                base.title(),
+                base.description(),
+                base.status(),
+                base.classificationStatus(),
+                base.type(),
+                base.priority(),
+                base.area(),
+                base.createdBy(),
+                base.assignedTo(),
+                base.assignedBy(),
+                base.solution(),
+                base.closureReason(),
+                base.createdAt(),
+                base.assignedAt(),
+                base.startedAt(),
+                base.closedAt(),
+                base.indexed(),
+                base.knowledgeStatus(),
+                pendingReason == null ? null : pendingReason.name());
     }
 
     private static IncidentRegistrationResponse toRegistrationResponse(

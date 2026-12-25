@@ -11,6 +11,7 @@ import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentKpisResponse
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListFilter;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentListResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRegistrationResponse;
+import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentRetryResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentSummaryResponse;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.IncidentView;
 import com.corporativoTI.SistemaInteligenteTI.incidents.dto.ResolveIncidentRequest;
@@ -103,7 +104,7 @@ public class IncidentController {
     }
 
     @PostMapping("/{id}/classification/retry")
-    public IncidentDetailResponse retryClassification(
+    public IncidentRetryResponse retryClassification(
             @ActiveUser User activeUser, @PathVariable Long id) {
         return incidentService.retryClassification(activeUser, id);
     }

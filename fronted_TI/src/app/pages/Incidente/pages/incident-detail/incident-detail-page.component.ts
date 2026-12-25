@@ -16,6 +16,7 @@ import { IncidentSummaryComponent } from '../../components/incident-summary/inci
 import { IncidentAnalysis, IncidentDetail, IncidentStatus } from '../../models/incident.model';
 import { StatusBadgeComponent } from '../../components/status-badge/status-badge.component';
 import { IncidentService } from '../../services/incident.service';
+import { retryNotice } from '../../utils/incident-api.util';
 
 @Component({
   selector: 'app-incident-detail-page',
@@ -220,6 +221,10 @@ export class IncidentDetailPageComponent {
   /** Acciones del supervisor: cualquier usuario que no sea técnico. */
   canEdit = computed(() => !!this.incident() && !this.isFinal() && this.auth.activeUser()?.role !== 'Técnico');
   canRetry = computed(() => this.canEdit() && !!this.incident()?.pendingClassification);
+  /** Motivo por el que el último reintento no clasificó (RF-4). */
+  retryMessage = computed(() =>
+    this.canRetry() && !this.retrying() && !this.actionError() ? retryNotice(this.incident()?.pendingReason) : null,
+  );
   isReassign = computed(() => !!this.incident()?.assignedTo);
   /** Asignar exige clasificación previa. */
   assignDisabled = computed(() => !this.isReassign() && (!!this.incident()?.pendingClassification || !this.incident()?.area));

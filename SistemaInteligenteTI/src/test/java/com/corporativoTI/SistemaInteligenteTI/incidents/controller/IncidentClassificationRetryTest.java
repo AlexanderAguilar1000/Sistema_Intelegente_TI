@@ -1,10 +1,14 @@
 package com.corporativoTI.SistemaInteligenteTI.incidents.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -168,6 +172,71 @@ class IncidentClassificationRetryTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.classificationStatus").value("PENDING"))
                 .andExpect(jsonPath("$.type").doesNotExist());
+    }
+
+    // --- T-74: motivo por el que el reintento sigue pendiente (RF-4) ---
+
+    @Test
+    void pendingReasonIsNullWhenTheRetryClassifiesTheIncident() throws Exception {
+        Incident incident = pendingIncident();
+        when(aiClient.classify(any()))
+                .thenReturn(new AiResult.Success<>(classification("ACCESS", "HIGH", "SECURITY")));
+
+        retry(supervisor, incident.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(hasKey("pendingReason")))
+                .andExpect(jsonPath("$.pendingReason").value(nullValue()));
+    }
+
+    @Test
+    void pendingReasonIsInsufficientInformationWhenTheRetryGetsThatCode() throws Exception {
+        Incident incident = pendingIncident();
+        when(aiClient.classify(any()))
+                .thenReturn(
+                        new AiResult.Rejected<>(
+                                "INSUFFICIENT_INFORMATION",
+                                "el texto no permite clasificar el incidente"));
+
+        retry(supervisor, incident.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pendingReason").value("INSUFFICIENT_INFORMATION"))
+                .andExpect(jsonPath("$.classificationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.status").value("REGISTERED"));
+    }
+
+    @Test
+    void pendingReasonIsAiFailedForAnyOtherRetryFailure() throws Exception {
+        Incident incident = pendingIncident();
+        // El plazo de 10 s agotado y el 503 llegan del cliente como Unavailable (T-29).
+        when(aiClient.classify(any()))
+                .thenReturn(new AiResult.Unavailable<>("HttpTimeoutException"))
+                .thenReturn(new AiResult.Unavailable<>("estado HTTP 503"))
+                .thenReturn(new AiResult.Rejected<>("INVALID_CLASSIFICATION", "valor fuera de catálogo"))
+                .thenReturn(new AiResult.Success<>(classification("MAGIA", "HIGH", "SECURITY")));
+
+        for (int i = 0; i < 4; i++) {
+            retry(supervisor, incident.getId())
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.pendingReason").value("AI_FAILED"))
+                    .andExpect(jsonPath("$.classificationStatus").value("PENDING"))
+                    .andExpect(jsonPath("$.status").value("REGISTERED"));
+        }
+    }
+
+    @Test
+    void detailAndListDoNotCarryPendingReasonAfterAFailedRetry() throws Exception {
+        Incident incident = pendingIncident();
+        when(aiClient.classify(any())).thenReturn(new AiResult.Unavailable<>("estado HTTP 503"));
+        retry(supervisor, incident.getId()).andExpect(status().isOk());
+
+        mockMvc.perform(
+                        get("/api/incidents/{id}", incident.getId())
+                                .header(USER_HEADER, supervisor.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(not(hasKey("pendingReason"))));
+        mockMvc.perform(get("/api/incidents").header(USER_HEADER, supervisor.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidents[0]").value(not(hasKey("pendingReason"))));
     }
 
     @Test

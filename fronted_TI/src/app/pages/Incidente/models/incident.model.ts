@@ -21,7 +21,7 @@ export interface IncidentApiResponse {
   pendingReason?: PendingReason | null;
 }
 
-/** Motivo por el que un incidente recién registrado quedó pendiente (RF-3). */
+/** Motivo por el que un incidente quedó pendiente al registrarlo o al reintentar (RF-3, RF-4). */
 export type PendingReason = 'INSUFFICIENT_INFORMATION' | 'AI_FAILED';
 
 /** Cuerpo de GET /api/incidents: una página del listado. Los totales cuentan todas las páginas. */
@@ -52,7 +52,7 @@ export interface Incident {
   assignedToName?: string;
   /** Sin tipo/prioridad/área todavía */
   pendingClassification: boolean;
-  /** Motivo del pendiente que devolvió el registro; la interfaz solo lo traduce a texto. */
+  /** Motivo del pendiente que devolvió el registro o el reintento; la interfaz solo lo traduce a texto. */
   pendingReason?: PendingReason | null;
 }
 
@@ -80,6 +80,8 @@ export interface IncidentDetailApiResponse {
   closedAt: string | null;
   /** Revisión de la solución (RF-13); nulo mientras el incidente no esté Resuelto. */
   knowledgeStatus?: string | null;
+  /** Solo viene en la respuesta del reintento de clasificación; GET /api/incidents/{id} no lo incluye. */
+  pendingReason?: PendingReason | null;
 }
 
 /** Detalle de un incidente (vista S2). El backend envía ids de usuario, no nombres. */

@@ -94,6 +94,9 @@
     @if (actionError(); as msg) {
       <p class="info" role="alert">{{ msg }}</p>
     }
+    @if (retryMessage(); as msg) {
+      <p class="info" role="alert">{{ msg }}</p>
+    }
 
     <app-incident-outcome [incident]="inc" [resolverName]="assignedToName()" />
 

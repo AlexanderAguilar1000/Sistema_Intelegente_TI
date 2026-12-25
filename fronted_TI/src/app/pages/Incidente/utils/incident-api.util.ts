@@ -82,6 +82,14 @@ export function pendingNotice(code: string, reason: PendingReason | null | undef
     : `Se ha creado el incidente ${code}, pendiente de clasificación.`;
 }
 
+/** Aviso del detalle cuando el reintento sigue pendiente (RF-4); sin código no hay aviso. */
+export function retryNotice(reason: PendingReason | null | undefined): string | null {
+  if (!reason) return null;
+  return reason === 'INSUFFICIENT_INFORMATION'
+    ? 'La descripción no tiene detalle suficiente para clasificarlo.'
+    : 'La IA no pudo clasificar el incidente. Puedes reintentar o clasificarlo a mano.';
+}
+
 const CLASSIFICATION_SOURCE_LABEL: Record<string, string> = {
   AI_CLASSIFIED: 'Clasificado por IA',
   MANUALLY_CORRECTED: 'Corregida manualmente',
@@ -109,5 +117,6 @@ export function toIncidentDetail(dto: IncidentDetailApiResponse): IncidentDetail
     startedAt: dto.startedAt ?? undefined,
     closedAt: dto.closedAt ?? undefined,
     knowledgeStatus: (dto.knowledgeStatus as KnowledgeStatus | null | undefined) ?? undefined,
+    pendingReason: dto.pendingReason ?? null,
   };
 }

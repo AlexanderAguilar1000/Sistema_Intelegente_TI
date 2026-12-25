@@ -222,6 +222,12 @@ Decisión D22 del plan. Nace de la descripción sin sentido ("qqqq"), que hoy la
 - [x] **T-65 · Explicar en el diálogo por qué quedó pendiente** — RF-3
   **Hecho cuando:** al registrar un incidente con `pendingReason` `INSUFFICIENT_INFORMATION` el diálogo muestra "La descripción no tiene detalle suficiente para clasificarlo"; con `AI_FAILED` muestra el aviso genérico de pendiente actual; con `null` sigue mostrando que fue clasificado por IA; la interfaz solo traduce el código, sin decidir; `npm test` en verde.
 
+- [x] **T-74 · Devolver el motivo cuando el reintento de clasificación sigue pendiente** — RF-4
+  **Hecho cuando:** la respuesta de `POST /api/incidents/{id}/classification/retry` incluye `pendingReason`: `null` si el incidente quedó clasificado, `INSUFFICIENT_INFORMATION` si la IA simulada contestó 422 con ese código y `AI_FAILED` si tardó más de 10 s, devolvió 503 o una respuesta inválida; en todos los casos la petición responde 200 y el incidente conserva su estado; el detalle (`GET /api/incidents/{id}`) y el listado no cambian; solo el supervisor puede lanzarlo; sin cambiar el esquema; `./mvnw test` con tests de los tres casos.
+
+- [x] **T-75 · Avisar en el detalle por qué el reintento no clasificó** — RF-4
+  **Hecho cuando:** al pulsar "Reintentar clasificación IA" con `pendingReason` `INSUFFICIENT_INFORMATION` el detalle muestra "La descripción no tiene detalle suficiente para clasificarlo"; con `AI_FAILED` muestra un aviso genérico de que la IA no pudo clasificarlo y de que puede reintentar o clasificar a mano; con `null` el incidente aparece clasificado y no se muestra aviso; la interfaz solo traduce el código, sin decidir; `npm test` en verde.
+
 ## Bloque 6d — Enmienda: revisión del supervisor antes de indexar
 
 Decisión D23 del plan. Nace de que hoy la solución del técnico se indexa sola al resolver y viaja después a Groq como contexto de otros incidentes. Las tareas van en orden: migración y backend, servicio de IA e interfaz.
