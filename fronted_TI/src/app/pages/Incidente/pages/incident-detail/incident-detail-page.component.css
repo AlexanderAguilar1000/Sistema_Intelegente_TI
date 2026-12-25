@@ -64,6 +64,8 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.04em; color
 .review-badge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #fff6e3; color: #a86600; border: 1px solid #f1dba8; }
 .review-badge[data-status='INDEXED'] { background: #eaf7f0; color: #1f7a45; border-color: #bfe3cd; }
 .review-badge[data-status='REJECTED'] { background: #fdf1f1; color: #c62f2f; border-color: #efc2c2; }
+.retry-alert { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 14px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; background: #fff4dc; color: #8a5a00; border: 1px solid #f0d08a; }
+.retry-alert svg { width: 20px; height: 20px; flex-shrink: 0; }
 .review-alert { margin: 0; padding: 12px 14px; border-radius: 10px; font-size: 14px; background: #fdf1f1; color: #a82424; border: 1px solid #efc2c2; }
 
 .empty-state { display: flex; justify-content: center; padding: 64px; color: #637083; font-size: 14px; }
