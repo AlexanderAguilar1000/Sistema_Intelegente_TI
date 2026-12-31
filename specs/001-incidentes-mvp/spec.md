@@ -181,6 +181,7 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - Cuando se pulse una opción para entrar, el sistema deberá ofrecer el selector de usuario activo (RF-1).
 - Cuando se confirme el usuario, el sistema deberá llevarlo a su pantalla de entrada: el Panel para el supervisor (RF-16) y "Mis asignados" para el técnico.
 - Si se cierra el selector sin confirmar, el sistema deberá permanecer en la página de inicio.
+- Cuando se pulse "Cerrar sesión", el sistema deberá dejar de tener usuario activo y volver a la página de inicio.
 
 ## 5. Requisitos no funcionales
 - **RNF-1 Tiempo de clasificación:** el registro de un incidente no deberá esperar la clasificación más de **10 segundos**; superado ese tiempo, el incidente queda pendiente de clasificación (RF-3).

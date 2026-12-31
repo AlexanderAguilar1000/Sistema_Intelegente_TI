@@ -17,6 +17,15 @@ export class AuthService {
     }
   }
 
+  logout(): void {
+    this.activeUser.set(null);
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // sin almacenamiento: no hay nada que borrar
+    }
+  }
+
   private restore(): AppUser | null {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);

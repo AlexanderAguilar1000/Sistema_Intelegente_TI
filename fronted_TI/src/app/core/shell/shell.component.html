@@ -1,5 +1,5 @@
 <div class="app-shell">
-  <app-sidebar [currentUser]="currentUser()" />
+  <app-sidebar [currentUser]="currentUser()" (logout)="logout()" />
   <div class="main-shell">
     <app-topbar [currentUser]="currentUser()" (chooseUser)="selectorOpen.set(true)" />
     <main>
