@@ -440,6 +440,8 @@ public class IncidentService {
         if (incident.getStatus() != IncidentStatus.RESOLVED) {
             throw new IncidentNotResolvedException(id);
         }
+        //esta diciendo que el incidente esta resuelto y pendiente de revision sale true ,
+        //pero este "!" hace que "if == false que salga error"
         if (!incident.isSolutionPendingReview()) {
             throw new SolutionAlreadyDecidedException(id);
         }
