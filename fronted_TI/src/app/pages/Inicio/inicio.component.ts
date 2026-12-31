@@ -4,7 +4,6 @@ import { InicioNavbarComponent } from './components/inicio-navbar/inicio-navbar.
 import { InicioHeroComponent } from './components/inicio-hero/inicio-hero.component';
 import { InicioFeaturesComponent } from './components/inicio-features/inicio-features.component';
 import { InicioHowComponent } from './components/inicio-how/inicio-how.component';
-import { InicioTechComponent } from './components/inicio-tech/inicio-tech.component';
 import { InicioCtaComponent } from './components/inicio-cta/inicio-cta.component';
 import { InicioFooterComponent } from './components/inicio-footer/inicio-footer.component';
 
@@ -17,7 +16,6 @@ import { InicioFooterComponent } from './components/inicio-footer/inicio-footer.
     InicioHeroComponent,
     InicioFeaturesComponent,
     InicioHowComponent,
-    InicioTechComponent,
     InicioCtaComponent,
     InicioFooterComponent,
     UsuarioComponent,

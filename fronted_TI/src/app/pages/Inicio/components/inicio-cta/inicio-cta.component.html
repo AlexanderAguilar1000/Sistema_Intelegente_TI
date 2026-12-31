@@ -1,10 +1,27 @@
 <section class="cta-section" id="cta">
   <div class="cta-box">
-    <h2>¿Listo para transformar tu soporte TI?</h2>
-    <p>
-      Accede al Centro de Operaciones y empieza a gestionar incidentes
-      con inteligencia artificial desde hoy.
-    </p>
-    <button type="button" class="btn btn-primary btn-lg" (click)="enter.emit()">Entrar al sistema →</button>
+    <!-- RobotIngreso.png es la captura del diseño completo: el CSS muestra solo la zona del robot -->
+    <div class="cta-visual">
+      <img src="RobotIngreso.png" alt="Robot asistente de IA en línea" />
+    </div>
+    <div class="cta-content">
+      <span class="eyebrow">Centro de operaciones</span>
+      <h2>¿Listo para transformar tu <em>soporte TI</em>?</h2>
+      <p>
+        Accede al Centro de Operaciones y empieza a gestionar incidentes con inteligencia
+        artificial desde hoy.
+      </p>
+      <ul>
+        <li>Clasifica y prioriza incidentes automáticamente</li>
+        <li>Sugiere soluciones basadas en casos previos</li>
+        <li>Todo tu equipo, en un solo panel</li>
+      </ul>
+      <div class="cta-actions">
+        <button type="button" class="btn btn-primary btn-lg" (click)="enter.emit()">
+          Entrar al sistema →
+        </button>
+        <a href="#caracteristicas">Conocer más</a>
+      </div>
+    </div>
   </div>
 </section>
