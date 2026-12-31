@@ -32,14 +32,16 @@ describe('rutas de la aplicación', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).match(() => true));
 
-  it('la página de entrada del supervisor es el Panel', async () => {
-    expect(homeRouteFor(supervisor)).toBe('/panel');
-    expect(await visit(supervisor, '/')).toBe('/panel');
+  it('la raíz muestra la página de inicio sin redirigir, haya o no usuario (RF-17)', async () => {
+    expect(await visit(supervisor, '/')).toBe('/');
   });
 
-  it('la página de entrada del técnico es "Mis asignados"', async () => {
+  it('la página de entrada del supervisor es el Panel', () => {
+    expect(homeRouteFor(supervisor)).toBe('/panel');
+  });
+
+  it('la página de entrada del técnico es "Mis asignados"', () => {
     expect(homeRouteFor(technician)).toBe('/mis-asignados');
-    expect(await visit(technician, '/')).toBe('/mis-asignados');
   });
 
   it('el supervisor abre el Panel', async () => {

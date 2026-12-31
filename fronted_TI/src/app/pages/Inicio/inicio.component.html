@@ -1,0 +1,11 @@
+<div class="inicio">
+  <app-inicio-navbar (enter)="selectorOpen.set(true)" />
+  <app-inicio-hero (enter)="selectorOpen.set(true)" />
+  <app-inicio-features />
+  <app-inicio-how />
+  <app-inicio-tech />
+  <app-inicio-cta (enter)="selectorOpen.set(true)" />
+  <app-inicio-footer (enter)="selectorOpen.set(true)" />
+</div>
+
+<app-usuario [(open)]="selectorOpen" />

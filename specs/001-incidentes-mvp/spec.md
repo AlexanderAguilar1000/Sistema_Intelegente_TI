@@ -176,6 +176,12 @@ El MVP **no autentica a nadie**: no hay contraseñas ni sesiones. El usuario act
 - El Panel deberá mostrar la **distribución por prioridad** de los incidentes abiertos ya clasificados.
 - Todos los valores del Panel deberán venir calculados por el sistema (RF-15); la interfaz solo los presenta.
 
+### RF-17 Página de inicio *(enmienda)*
+- Cuando alguien abra la raíz de la aplicación, el sistema deberá mostrar una página de presentación, sin el menú ni la barra del sistema y sin pedir un usuario.
+- Cuando se pulse una opción para entrar, el sistema deberá ofrecer el selector de usuario activo (RF-1).
+- Cuando se confirme el usuario, el sistema deberá llevarlo a su pantalla de entrada: el Panel para el supervisor (RF-16) y "Mis asignados" para el técnico.
+- Si se cierra el selector sin confirmar, el sistema deberá permanecer en la página de inicio.
+
 ## 5. Requisitos no funcionales
 - **RNF-1 Tiempo de clasificación:** el registro de un incidente no deberá esperar la clasificación más de **10 segundos**; superado ese tiempo, el incidente queda pendiente de clasificación (RF-3).
 - **RNF-2 Tiempo de análisis:** la recomendación deberá mostrarse en un máximo de **30 segundos**; superado ese tiempo se trata como fallo (RF-11).
